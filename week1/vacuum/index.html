@@ -1,0 +1,3339 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CarpetBot - Autonomous Vacuum Simulator</title>
+    <meta name="description" content="Interactive carpet grid simulator featuring an autonomous vacuum agent with R=5 to R=15 radar scanning, direct dirt homing, permanent obstacle memory mapping, battery drain tracking, and 4-hour cycle docking." />
+    <meta property="og:title" content="CarpetBot - Autonomous Vacuum Simulator" />
+    <meta property="og:description" content="Interactive carpet grid simulator featuring an autonomous vacuum agent with R=5 to R=15 radar scanning, direct dirt homing, permanent obstacle memory mapping, battery drain tracking, and 4-hour cycle docking." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg-page: #f5f5f4;
+        --bg-surface: #ffffff;
+        --bg-surface-muted: #fafaf9;
+        --bg-surface-subtle: #f5f5f4;
+        --bg-canvas-stage: rgba(231, 229, 228, 0.65);
+        --bg-header: rgba(255, 255, 255, 0.85);
+        --border-color: #e7e5e4;
+        --border-strong: #d6d3d1;
+        --text-primary: #1c1917;
+        --text-secondary: #57534e;
+        --text-muted: #78716c;
+        --text-faint: #a8a29e;
+        --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+        --shadow-xl: 0 20px 40px rgba(0, 0, 0, 0.22);
+        --btn-dark-bg: #1c1917;
+        --btn-dark-fg: #ffffff;
+        --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg-page: #0c0a09;
+          --bg-surface: #1c1917;
+          --bg-surface-muted: rgba(41, 37, 36, 0.55);
+          --bg-surface-subtle: #292524;
+          --bg-canvas-stage: rgba(28, 25, 23, 0.55);
+          --bg-header: rgba(28, 25, 23, 0.85);
+          --border-color: #292524;
+          --border-strong: #44403c;
+          --text-primary: #f5f5f4;
+          --text-secondary: #d6d3d1;
+          --text-muted: #a8a29e;
+          --text-faint: #78716c;
+          --btn-dark-bg: #f5f5f4;
+          --btn-dark-fg: #1c1917;
+        }
+      }
+
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-page);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      button, select {
+        font-family: inherit;
+        cursor: pointer;
+      }
+
+      button:focus-visible, select:focus-visible {
+        outline: 2px solid #10b981;
+        outline-offset: 2px;
+      }
+
+      .app-shell {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Header */
+      .app-header {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: var(--bg-header);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border-color);
+        padding: 14px 16px;
+      }
+
+      .header-inner, .main-inner, .footer-inner {
+        max-width: 1280px;
+        margin: 0 auto;
+        width: 100%;
+      }
+
+      .header-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-mark {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: var(--btn-dark-bg);
+        color: var(--btn-dark-fg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        font-size: 20px;
+        box-shadow: var(--shadow-md);
+        flex-shrink: 0;
+      }
+
+      .brand-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+      }
+
+      .brand-sep {
+        font-size: 12px;
+        color: var(--text-faint);
+      }
+
+      .brand-sub {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-muted);
+      }
+
+      .brand-desc {
+        margin: 0;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Main Layout */
+      .app-main {
+        flex: 1;
+        padding: 20px 16px 32px;
+      }
+
+      .main-inner {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      @media (min-width: 1024px) {
+        .app-header {
+          padding: 14px 32px;
+        }
+        .app-main {
+          padding: 28px 32px 36px;
+        }
+      }
+
+      /* Cards */
+      .card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 16px;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .subcard {
+        background: var(--bg-surface-muted);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .subcard-white {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      /* Telemetry HUD Grid */
+      .hud-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .hud-top-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .hud-bottom-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      @media (min-width: 640px) {
+        .hud-bottom-grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+
+      @media (min-width: 768px) {
+        .hud-top-grid {
+          grid-template-columns: 2fr 1fr;
+        }
+      }
+
+      .card-kicker-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+
+      .kicker-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+      }
+
+      .decision-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 10px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid transparent;
+      }
+
+      .badge-purple {
+        background: #f3e8ff;
+        color: #7e22ce;
+        border-color: #e9d5ff;
+      }
+      .badge-amber {
+        background: #fef3c7;
+        color: #92400e;
+        border-color: #fbbf24;
+      }
+      .badge-emerald {
+        background: #d1fae5;
+        color: #047857;
+        border-color: #a7f3d0;
+      }
+      .badge-emerald-lock {
+        background: #d1fae5;
+        color: #065f46;
+        border-color: #34d399;
+      }
+      .badge-blue {
+        background: #dbeafe;
+        color: #1d4ed8;
+        border-color: #bfdbfe;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .badge-purple { background: rgba(59, 7, 100, 0.7); color: #d8b4fe; border-color: #6b21a8; }
+        .badge-amber { background: rgba(69, 26, 3, 0.7); color: #fde68a; border-color: #b45309; }
+        .badge-emerald { background: rgba(2, 44, 34, 0.7); color: #6ee7b7; border-color: #065f46; }
+        .badge-emerald-lock { background: rgba(2, 44, 34, 0.7); color: #a7f3d0; border-color: #10b981; }
+        .badge-blue { background: rgba(23, 37, 84, 0.7); color: #93c5fd; border-color: #1e40af; }
+      }
+
+      .decision-text {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text-primary);
+        line-height: 1.4;
+      }
+
+      .meta-line {
+        margin-top: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .battery-value-row {
+        margin: 8px 0;
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+
+      .battery-pct {
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1;
+      }
+
+      .text-emerald { color: #10b981; }
+      .text-amber { color: #f59e0b; }
+      .text-rose { color: #f43f5e; }
+      .text-sky { color: #0ea5e9; }
+      .text-indigo { color: #6366f1; }
+      .text-purple { color: #9333ea; }
+
+      .progress-track {
+        width: 100%;
+        height: 8px;
+        background: var(--border-color);
+        border-radius: 9999px;
+        overflow: hidden;
+      }
+
+      .progress-track.thin {
+        height: 6px;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: #10b981;
+        transition: width 0.25s ease, background-color 0.25s ease;
+      }
+
+      .progress-fill.low {
+        background: #f43f5e;
+      }
+
+      .tiny-mono-row {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--text-faint);
+        margin-top: 4px;
+      }
+
+      .stat-big {
+        font-family: var(--font-mono);
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .stat-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin: 2px 0 0;
+      }
+
+      /* Buttons & Inputs */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 6px 12px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-surface);
+        color: var(--text-secondary);
+        transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+        white-space: nowrap;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--bg-surface-subtle);
+        color: var(--text-primary);
+      }
+
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .btn-play {
+        padding: 8px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #ffffff;
+        background: #059669;
+        border-color: #059669;
+        box-shadow: var(--shadow-sm);
+      }
+      .btn-play:hover:not(:disabled) {
+        background: #047857;
+        border-color: #047857;
+        color: #ffffff;
+      }
+      .btn-play.running {
+        background: #f59e0b;
+        border-color: #f59e0b;
+      }
+      .btn-play.running:hover:not(:disabled) {
+        background: #d97706;
+        border-color: #d97706;
+      }
+
+      .btn-step {
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+
+      .btn-icon {
+        padding: 7px;
+      }
+
+      .btn-dark {
+        background: var(--btn-dark-bg);
+        color: var(--btn-dark-fg);
+        border-color: var(--btn-dark-bg);
+        font-weight: 600;
+      }
+      .btn-dark:hover:not(:disabled) {
+        opacity: 0.9;
+        background: var(--btn-dark-bg);
+        color: var(--btn-dark-fg);
+      }
+
+      .btn-indigo-soft {
+        background: #eef2ff;
+        color: #4338ca;
+        border-color: #e0e7ff;
+        font-weight: 600;
+      }
+      .btn-indigo-soft:hover:not(:disabled) {
+        background: #e0e7ff;
+        color: #3730a3;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .btn-indigo-soft {
+          background: rgba(30, 27, 75, 0.7);
+          color: #a5b4fc;
+          border-color: #312e81;
+        }
+        .btn-indigo-soft:hover:not(:disabled) {
+          background: rgba(49, 46, 129, 0.7);
+          color: #c7d2fe;
+        }
+      }
+
+      .btn-tool.active-amber {
+        background: #fffbeb;
+        border-color: #f59e0b;
+        color: #78350f;
+      }
+      .btn-tool.active-emerald {
+        background: #ecfdf5;
+        border-color: #10b981;
+        color: #064e3b;
+      }
+      .btn-tool.active-rose {
+        background: #fff1f2;
+        border-color: #f43f5e;
+        color: #881337;
+      }
+      .btn-tool.active-sky {
+        background: #f0f9ff;
+        border-color: #38bdf8;
+        color: #0284c7;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .btn-tool.active-amber { background: rgba(69, 26, 3, 0.6); color: #fde68a; }
+        .btn-tool.active-emerald { background: rgba(2, 44, 34, 0.6); color: #a7f3d0; }
+        .btn-tool.active-rose { background: rgba(76, 5, 25, 0.6); color: #fecdd3; }
+        .btn-tool.active-sky { background: rgba(8, 47, 73, 0.6); color: #7dd3fc; }
+      }
+
+      .btn-ghost {
+        border-color: transparent;
+        background: transparent;
+        color: var(--text-muted);
+      }
+      .btn-ghost:hover {
+        background: var(--bg-surface-subtle);
+        color: var(--text-primary);
+      }
+
+      .segmented {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        background: var(--bg-surface-subtle);
+        border-radius: 8px;
+        padding: 3px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+      }
+
+      .seg-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        padding: 4px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 500;
+        transition: background-color 0.15s, color 0.15s;
+      }
+
+      .seg-btn:hover {
+        color: var(--text-primary);
+      }
+
+      .seg-btn.active {
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font-weight: 700;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .select-input {
+        font-size: 12px;
+        font-weight: 500;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-surface);
+        color: var(--text-primary);
+      }
+
+      .select-input.compact {
+        font-size: 11px;
+        padding: 4px 8px;
+      }
+
+      /* Toolbar Rows */
+      .toolbar-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .toolbar-bar {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 12px;
+        box-shadow: var(--shadow-sm);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .toolbar-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .toolbar-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        margin-right: 2px;
+      }
+
+      /* Canvas Stage */
+      .canvas-stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: var(--bg-canvas-stage);
+        border: 1px solid var(--border-strong);
+        border-radius: 16px;
+        box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.06);
+        overflow-x: auto;
+      }
+
+      .canvas-top-tip {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 10px;
+        padding: 0 4px;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .canvas-frame {
+        position: relative;
+        display: inline-block;
+        user-select: none;
+        -webkit-user-select: none;
+        overflow: hidden;
+        border-radius: 12px;
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-md);
+        background: var(--bg-surface-subtle);
+        max-width: 100%;
+      }
+
+      #carpet-canvas {
+        display: block;
+        cursor: crosshair;
+        touch-action: none;
+        max-width: 100%;
+        height: auto;
+      }
+
+      .canvas-legend {
+        margin-top: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-secondary);
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .swatch {
+        display: inline-block;
+        flex-shrink: 0;
+      }
+      .swatch-robot { width: 12px; height: 12px; border-radius: 9999px; background: #0f172a; border: 1px solid #334155; }
+      .swatch-furniture { width: 12px; height: 12px; border-radius: 2px; background: #0f766e; border: 1.5px solid #22d3ee; }
+      .swatch-dirt { width: 12px; height: 12px; border-radius: 9999px; background: #92400e; }
+      .swatch-radar { width: 12px; height: 12px; border-radius: 9999px; border: 1.5px dashed #38bdf8; }
+      .swatch-path { width: 16px; height: 0; border-top: 2px dashed #10b981; }
+      .swatch-dock { width: 12px; height: 12px; border-radius: 2px; background: #1e293b; border: 1px solid #eab308; }
+
+      /* Decision Log Drawer */
+      .log-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--border-color);
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+      }
+
+      .log-title-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .log-title {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-primary);
+      }
+
+      .log-list {
+        max-height: 210px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-right: 4px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+
+      .log-empty {
+        padding: 24px 12px;
+        text-align: center;
+        font-size: 12px;
+        color: var(--text-faint);
+      }
+
+      .log-item {
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .log-item.choice1 {
+        background: rgba(243, 232, 255, 0.55);
+        border-color: #e9d5ff;
+        color: #3b0764;
+      }
+      .log-item.choice2 {
+        background: rgba(209, 250, 229, 0.5);
+        border-color: #a7f3d0;
+        color: #064e3b;
+      }
+      .log-item.system {
+        background: rgba(219, 234, 254, 0.55);
+        border-color: #bfdbfe;
+        color: #1e3a8a;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .log-item.choice1 { background: rgba(59, 7, 100, 0.25); border-color: rgba(107, 33, 168, 0.45); color: #e9d5ff; }
+        .log-item.choice2 { background: rgba(2, 44, 34, 0.25); border-color: rgba(6, 95, 70, 0.45); color: #a7f3d0; }
+        .log-item.system { background: rgba(23, 37, 84, 0.25); border-color: rgba(30, 64, 175, 0.45); color: #bfdbfe; }
+      }
+
+      .log-item-body {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .log-item-meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: 10px;
+        color: var(--text-muted);
+        margin-bottom: 2px;
+      }
+
+      .log-item-desc {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.35;
+        word-break: break-word;
+      }
+
+      .log-item-right {
+        font-size: 10px;
+        color: var(--text-muted);
+        text-align: right;
+        flex-shrink: 0;
+      }
+
+      /* Footer */
+      .app-footer {
+        border-top: 1px solid var(--border-color);
+        padding: 16px 24px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .footer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      /* Modal */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        padding: 16px;
+        overflow-y: auto;
+      }
+
+      .modal-backdrop.open {
+        display: flex;
+      }
+
+      .modal-dialog {
+        position: relative;
+        width: 100%;
+        max-width: 880px;
+        max-height: 90vh;
+        overflow-y: auto;
+        border-radius: 16px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        box-shadow: var(--shadow-xl);
+        padding: 24px 28px;
+        color: var(--text-secondary);
+      }
+
+      .modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--border-color);
+        padding-bottom: 18px;
+        gap: 16px;
+      }
+
+      .modal-title {
+        margin: 4px 0 4px;
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--text-primary);
+        letter-spacing: -0.02em;
+      }
+
+      .modal-body {
+        margin-top: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .info-box {
+        border-radius: 12px;
+        padding: 16px;
+        border: 1px solid var(--border-color);
+        background: var(--bg-surface-muted);
+        font-size: 13px;
+      }
+
+      .info-box-blue {
+        background: rgba(239, 246, 255, 0.7);
+        border-color: #bfdbfe;
+        color: #1e3a8a;
+      }
+      .info-box-purple {
+        background: rgba(250, 245, 255, 0.65);
+        border-color: #e9d5ff;
+      }
+      .info-box-emerald {
+        background: rgba(236, 253, 245, 0.65);
+        border-color: #a7f3d0;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .info-box-blue { background: rgba(23, 37, 84, 0.3); border-color: rgba(30, 64, 175, 0.45); color: #bfdbfe; }
+        .info-box-purple { background: rgba(59, 7, 100, 0.25); border-color: rgba(107, 33, 168, 0.45); }
+        .info-box-emerald { background: rgba(2, 44, 34, 0.25); border-color: rgba(6, 95, 70, 0.45); }
+      }
+
+      .modal-two-col {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      @media (min-width: 768px) {
+        .modal-two-col {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .code-strip {
+        margin-top: 8px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        color: var(--text-primary);
+      }
+
+      .modal-footer {
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border-color);
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .pulse-icon {
+        animation: pulseOpacity 1.5s ease-in-out infinite;
+      }
+
+      @keyframes pulseOpacity {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .pulse-icon { animation: none; }
+        .progress-fill { transition: none; }
+      }
+
+      .svg-icon {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        display: inline-block;
+        vertical-align: middle;
+      }
+      .svg-sm { width: 14px; height: 14px; }
+      .svg-lg { width: 20px; height: 20px; }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Header -->
+      <header class="app-header">
+        <div class="header-inner">
+          <div class="brand">
+            <div class="brand-mark">C</div>
+            <div>
+              <div class="brand-title-row">
+                <h1 class="brand-title">CarpetBot</h1>
+                <span class="brand-sep" aria-hidden="true">·</span>
+                <span class="brand-sub">Autonomous Vacuum Simulator</span>
+              </div>
+              <p class="brand-desc">
+                Interactive Carpet Grid · R=5 &rarr; R=15 Dock Radar · 2-Choice Decision Architecture · 4-Hour Cycle
+              </p>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button id="btn-open-explainer-header" class="btn" type="button">
+              <svg class="svg-icon text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span>How Machine Moves</span>
+            </button>
+            <button id="btn-reset-header" class="btn" type="button">
+              <svg class="svg-icon svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main -->
+      <main class="app-main">
+        <div class="main-inner">
+
+          <!-- Telemetry HUD -->
+          <section class="card hud-stack" aria-label="Telemetry HUD">
+            <div class="hud-top-grid">
+              <!-- Active Decision Callout -->
+              <div class="subcard">
+                <div>
+                  <div class="card-kicker-row">
+                    <span class="kicker-label">
+                      <svg class="svg-icon text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                      Machine Movement Decision
+                    </span>
+                    <span id="hud-decision-badge" class="decision-badge badge-blue">
+                      DOCKED AT CHARGING STATION
+                    </span>
+                  </div>
+                  <p id="hud-decision-explanation" class="decision-text">
+                    Docked at home station. Fully charged and scheduled for patrol.
+                  </p>
+                </div>
+                <div class="meta-line">
+                  <span id="hud-pos">Pos: (0, 0)</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="hud-mode">Mode: CHARGING</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="hud-memory">Memory Map: 0 obstacles</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="hud-ticks">Ticks: 0</span>
+                </div>
+              </div>
+
+              <!-- Battery Gauge -->
+              <div class="subcard">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span class="kicker-label">Battery Level</span>
+                  <span id="hud-battery-status" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;" class="text-emerald">
+                    Recharging
+                  </span>
+                </div>
+                <div class="battery-value-row">
+                  <span id="hud-battery-pct" class="battery-pct text-emerald">100%</span>
+                  <span id="hud-battery-acc-label" style="font-size:12px;color:var(--text-muted);">(0/4 spaces to -1%)</span>
+                </div>
+                <div>
+                  <div class="progress-track">
+                    <div id="hud-battery-bar" class="progress-fill" style="width:100%"></div>
+                  </div>
+                  <div class="tiny-mono-row">
+                    <span>Rule: 4 moves = -1%</span>
+                    <span id="hud-battery-acc-foot">Accumulator: 0/4</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-bottom-grid">
+              <!-- 4-Hour Cycle -->
+              <div class="subcard-white">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span class="kicker-label">
+                    <svg class="svg-icon svg-sm text-indigo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    4-Hour Cycle
+                  </span>
+                  <span id="hud-cycle-status" style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">Docked Rest</span>
+                </div>
+                <div style="margin:8px 0;">
+                  <div id="hud-cycle-timer" class="stat-big">04:00:00</div>
+                  <p id="hud-cycle-sub" class="stat-sub">Until next scheduled patrol</p>
+                </div>
+                <div id="hud-cycle-actions" style="display:flex;gap:6px;padding-top:4px;">
+                  <button id="btn-skip-rest" class="btn btn-indigo-soft" style="flex:1;padding:5px 8px;" type="button" title="Fast-forward the 4-hour rest timer">Skip 4h Rest</button>
+                  <button id="btn-patrol-now" class="btn btn-dark" style="flex:1;padding:5px 8px;" type="button">Patrol Now</button>
+                  <button id="btn-return-dock" class="btn hidden" style="width:100%;padding:5px 8px;" type="button">Return to Dock</button>
+                </div>
+              </div>
+
+              <!-- Sensor Radar -->
+              <div class="subcard-white">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span class="kicker-label">
+                    <svg class="svg-icon svg-sm text-sky" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
+                    <span id="hud-radar-title">Sensor Radar (R=5)</span>
+                  </span>
+                  <span id="hud-radar-badge" style="font-family:var(--font-mono);font-size:11px;font-weight:600;" class="text-sky">360° Omnidirectional</span>
+                </div>
+                <div style="margin:8px 0;">
+                  <div style="display:flex;align-items:baseline;gap:8px;">
+                    <span id="hud-radar-count" class="stat-big">0</span>
+                    <span id="hud-radar-unit" style="font-size:12px;color:var(--text-muted);">missed dirt spots in 5-cell radius</span>
+                  </div>
+                  <p id="hud-radar-lock" class="stat-sub" style="font-family:var(--font-mono);">Scanning forward patrol</p>
+                </div>
+                <div id="hud-radar-closest" style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">
+                  Dock homing locked onto (0, 0)
+                </div>
+              </div>
+
+              <!-- Carpet Cleanliness -->
+              <div class="subcard-white">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span class="kicker-label">
+                    <svg class="svg-icon svg-sm text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                    Carpet Cleanliness
+                  </span>
+                  <span id="hud-clean-pct" style="font-family:var(--font-mono);font-size:11px;font-weight:600;" class="text-emerald">95% Clean</span>
+                </div>
+                <div style="margin:8px 0;">
+                  <div style="display:flex;align-items:baseline;gap:8px;">
+                    <span id="hud-dirt-cleaned" class="stat-big">0</span>
+                    <span style="font-size:12px;color:var(--text-muted);">dirt spots suctioned</span>
+                  </div>
+                  <p id="hud-distance" class="stat-sub">Distance traveled: 0 squares</p>
+                </div>
+                <div class="progress-track thin">
+                  <div id="hud-clean-bar" class="progress-fill" style="width:95%"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Toolbar -->
+          <section class="toolbar-stack" aria-label="Simulation Controls and Drawing Tools">
+            <!-- Primary Simulation Bar -->
+            <div class="toolbar-bar">
+              <div class="toolbar-group">
+                <button id="btn-play-toggle" class="btn btn-play" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                  <span>Patrol Room</span>
+                </button>
+                <button id="btn-step-one" class="btn btn-step" type="button" title="Advance exactly 1 machine tick to inspect decision">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                  <span>Step 1 Tick</span>
+                </button>
+                <button id="btn-reset-toolbar" class="btn btn-icon" type="button" title="Reset vacuum to charging dock">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                </button>
+
+                <div class="segmented" role="group" aria-label="Simulation speed">
+                  <button class="seg-btn active" data-speed="1" type="button">1x</button>
+                  <button class="seg-btn" data-speed="2" type="button">2x</button>
+                  <button class="seg-btn" data-speed="5" type="button">5x</button>
+                  <button class="seg-btn" data-speed="10" type="button">10x</button>
+                </div>
+              </div>
+
+              <div class="toolbar-group">
+                <label for="select-preset" style="font-size:12px;font-weight:500;color:var(--text-muted);">Room Preset:</label>
+                <select id="select-preset" class="select-input"></select>
+                <button id="btn-open-explainer-toolbar" class="btn btn-indigo-soft" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  <span>How Machine Moves</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Secondary Drawing & View Bar -->
+            <div class="toolbar-bar">
+              <div class="toolbar-group">
+                <span class="toolbar-label">Draw on Carpet:</span>
+
+                <button id="tool-streak" class="btn btn-tool active-amber" type="button">
+                  <svg class="svg-icon svg-sm text-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
+                  <span>Paint Dirt Streak</span>
+                </button>
+
+                <div id="brush-intensity-group" class="segmented" role="group" aria-label="Dirt intensity">
+                  <button class="seg-btn" data-intensity="1" type="button">Dust (Light)</button>
+                  <button class="seg-btn active" data-intensity="2" type="button">Mud / Crumbs</button>
+                  <button class="seg-btn" data-intensity="3" type="button">Coffee Stain</button>
+                </div>
+
+                <button id="tool-furniture" class="btn btn-tool" type="button">
+                  <svg class="svg-icon svg-sm text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H7v-2a2 2 0 0 0-4 0Z"/><path d="M5 18v2"/><path d="M19 18v2"/></svg>
+                  <span>Place Furniture</span>
+                </button>
+
+                <select id="select-furniture-type" class="select-input compact hidden" aria-label="Furniture type">
+                  <option value="sofa">Sofa</option>
+                  <option value="table">Table</option>
+                  <option value="chair">Chair</option>
+                  <option value="plant">Potted Plant</option>
+                  <option value="bookshelf">Bookshelf</option>
+                </select>
+
+                <button id="tool-erase" class="btn btn-tool" type="button">
+                  <svg class="svg-icon svg-sm text-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                  <span>Eraser</span>
+                </button>
+
+                <button id="btn-clear-dirt" class="btn btn-ghost" type="button" title="Clean all dirt spots on carpet">
+                  Clear Dirt
+                </button>
+              </div>
+
+              <div class="toolbar-group">
+                <div style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-muted);">
+                  <svg class="svg-icon svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                  <select id="select-carpet-theme" class="select-input compact" aria-label="Carpet theme">
+                    <option value="warm-beige">Warm Beige Carpet</option>
+                    <option value="cozy-slate">Cozy Slate Carpet</option>
+                    <option value="persian-red">Persian Red Carpet</option>
+                    <option value="sage-green">Sage Green Carpet</option>
+                  </select>
+                </div>
+
+                <button id="btn-toggle-coords" class="btn btn-icon" type="button" title="Toggle grid coordinates overlay" aria-label="Toggle grid coordinates">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+                </button>
+
+                <button id="btn-toggle-radar" class="btn btn-icon btn-tool active-sky" type="button" title="Toggle Radar Sensor Sweep visualization" aria-label="Toggle radar visualization">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
+                </button>
+
+                <button id="btn-toggle-sound" class="btn btn-icon" type="button" title="Toggle Synthesizer Sound Effects" aria-label="Toggle sound effects">
+                  <svg id="icon-sound-off" class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                  <svg id="icon-sound-on" class="svg-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Carpet Grid Canvas Display -->
+          <section class="canvas-stage" aria-label="Carpet Grid Canvas">
+            <div class="canvas-top-tip">
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <svg class="svg-icon svg-sm text-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                Tip: Click &amp; drag on carpet to draw dirt marks &amp; streaks!
+              </span>
+              <span>Charging Station Dock at (0, 0)</span>
+            </div>
+
+            <div class="canvas-frame">
+              <canvas id="carpet-canvas" width="924" height="588"></canvas>
+            </div>
+
+            <div class="canvas-legend">
+              <div class="legend-item"><span class="swatch swatch-robot"></span><span>Vacuum Robot</span></div>
+              <div class="legend-item"><span class="swatch swatch-furniture"></span><span>Furniture (Mapped in Memory)</span></div>
+              <div class="legend-item"><span class="swatch swatch-dirt"></span><span>Dirt / Mud Streak</span></div>
+              <div class="legend-item"><span class="swatch swatch-radar"></span><span>Radar Sensor (R=5 &rarr; R=15 on 100% Clean)</span></div>
+              <div class="legend-item"><span class="swatch swatch-path"></span><span>Optimal Dock Path</span></div>
+              <div class="legend-item"><span class="swatch swatch-dock"></span><span>Dock (0, 0)</span></div>
+            </div>
+          </section>
+
+          <!-- Real-Time Decision Log -->
+          <section class="card" aria-label="Real-Time Decision and Movement Log">
+            <div class="log-header">
+              <div class="log-title-group">
+                <svg class="svg-icon text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <h3 class="log-title">Real-Time Decision &amp; Movement Log</h3>
+                <span style="color:var(--text-faint);font-size:12px;" aria-hidden="true">·</span>
+                <span id="log-count" style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">(0 events)</span>
+              </div>
+              <button id="btn-clear-logs" class="btn btn-ghost hidden" style="font-size:11px;padding:4px 8px;" type="button">
+                <svg class="svg-icon svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                <span>Clear Log</span>
+              </button>
+            </div>
+            <div id="log-list" class="log-list">
+              <div class="log-empty">
+                No movement steps recorded yet. Click "Patrol Room" or "Step 1 Tick" to see live telemetry.
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </main>
+
+      <!-- Footer -->
+      <footer class="app-footer">
+        <div class="footer-inner">
+          <span>CarpetBot Autonomous Vacuum Simulator</span>
+          <span>Self-Contained HTML5 Canvas &amp; Vanilla JS · Ready for GitHub Pages</span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Explainer Modal -->
+    <div id="explainer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title-heading">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
+              <span style="font-family:var(--font-mono);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;" class="text-emerald">
+                Architecture &amp; Movement Specification
+              </span>
+              <span style="color:var(--text-faint);" aria-hidden="true">·</span>
+              <span style="color:var(--text-muted);">Autonomous Patrol Protocol</span>
+            </div>
+            <h2 id="modal-title-heading" class="modal-title">Machine Movement &amp; Decision Engine</h2>
+            <p style="margin:0;font-size:13px;color:var(--text-muted);">
+              Clear breakdown of the 2-choice decision cycle, obstacle memory map, R=5 &rarr; R=15 radar expansion, and docking cycle.
+            </p>
+          </div>
+          <button id="btn-close-modal-x" class="btn btn-ghost btn-icon" type="button" aria-label="Close modal">
+            <svg class="svg-icon svg-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Standalone info -->
+          <div class="info-box info-box-blue">
+            <div style="display:flex;align-items:flex-start;gap:12px;">
+              <svg class="svg-icon svg-lg" style="margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <div>
+                <h3 style="margin:0 0 4px;font-size:15px;font-weight:700;">Self-Contained HTML5 Canvas &amp; Vanilla JS</h3>
+                <p style="margin:0;line-height:1.55;">
+                  <strong>No external libraries or build step required!</strong> This entire simulator runs in a single self-contained <code>index.html</code> file using native <strong>HTML5 2D Canvas, inline CSS, and vanilla JavaScript</strong>—ready to open directly in any browser or host on GitHub Pages.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2 Core Choices -->
+          <div>
+            <h3 style="margin:0 0 8px;font-size:17px;font-weight:700;color:var(--text-primary);display:flex;align-items:center;gap:8px;">
+              <svg class="svg-icon svg-lg text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+              The 2 Core Movement Choices
+            </h3>
+            <p style="margin:0 0 14px;font-size:13px;color:var(--text-muted);">
+              At every simulation tick, the robot inspects its current grid coordinate and evaluates exactly two operational choices:
+            </p>
+            <div class="modal-two-col">
+              <div class="info-box info-box-purple">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;text-transform:uppercase;" class="text-purple">Choice 1</span>
+                  <span class="decision-badge badge-purple">Dirt Detected</span>
+                </div>
+                <h4 style="margin:0 0 6px;font-size:15px;font-weight:700;color:var(--text-primary);">Stop and Clean, then Move</h4>
+                <p style="margin:0 0 8px;font-size:12px;"><strong>Trigger:</strong> The robot is on a square with dirt level &gt; 0.</p>
+                <ul style="margin:0;padding-left:18px;font-size:12px;display:flex;flex-direction:column;gap:4px;">
+                  <li><strong>Halt Forward Motion:</strong> Pauses translation and engages dual corner brushes and center vortex suction.</li>
+                  <li><strong>Fibers Cleared:</strong> Dirt drops to 0% and carpet pile is combed with clean grooming stripes.</li>
+                  <li><strong>Next Step Ready:</strong> Once clean, unlocks and prepares Choice 2.</li>
+                </ul>
+              </div>
+
+              <div class="info-box info-box-emerald">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;text-transform:uppercase;" class="text-emerald">Choice 2</span>
+                  <span class="decision-badge badge-emerald">Tile is Clean</span>
+                </div>
+                <h4 style="margin:0 0 6px;font-size:15px;font-weight:700;color:var(--text-primary);">Move to Next Free Square (Direct to Dirt)</h4>
+                <p style="margin:0 0 8px;font-size:12px;"><strong>Trigger:</strong> The current square is clean (dirt = 0).</p>
+                <ul style="margin:0;padding-left:18px;font-size:12px;display:flex;flex-direction:column;gap:4px;">
+                  <li><strong>Direct Homing:</strong> Immediately targets detected dirt spots and travels directly to them via shortest pathfinding.</li>
+                  <li><strong>Obstacle Avoidance:</strong> Automatically maneuvers around sofas, tables, chairs, bookshelves, and plants.</li>
+                  <li><strong>Battery Consumption:</strong> Advances 1 space. Every 4 spaces moved drains 1% battery.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Memory Map & Radar -->
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <h3 style="margin:0;font-size:17px;font-weight:700;color:var(--text-primary);">
+              Permanent Memory Map &amp; Dynamic Radar (R=5 &rarr; R=15)
+            </h3>
+
+            <div class="info-box">
+              <p style="margin:0 0 4px;font-weight:700;color:var(--text-primary);">1. Permanent Internal Memory Map</p>
+              <p style="margin:0;font-size:12px;">
+                When the robot encounters or touches a furniture obstacle, its bumper sensor <strong>permanently records that coordinate in its internal memory map</strong> (marked with cyan corner brackets). The pathfinder marks that tile permanently impassable so the robot never attempts to navigate into that furniture piece again.
+              </p>
+            </div>
+
+            <div class="info-box info-box-emerald">
+              <p style="margin:0 0 4px;font-weight:700;color:var(--text-primary);">2. 100% Cleanliness: R=15 Radar Expansion &amp; Reset to R=5 at Dock</p>
+              <p style="margin:0;font-size:12px;">
+                After cleaning its final spot to reach <strong>100% cleanliness</strong>, the robot expands its sensor radius from <strong>R=5 to R=15 cells</strong> to locate the dock and follow the optimal shortest path home. Once docked at <code>(0, 0)</code>, it resets its sensor radius back to <strong>R=5</strong> until next reaching 100% cleanliness.
+              </p>
+              <div class="code-strip">
+                100% Clean &rarr; Radar expands to R=15 &rarr; Dock locked &rarr; Optimal shortest path &rarr; Docked &rarr; Reset to R=5
+              </div>
+            </div>
+          </div>
+
+          <!-- 4-Hour Cycle & Battery -->
+          <div class="info-box">
+            <p style="margin:0 0 6px;font-weight:700;color:var(--text-primary);">4-Hour Cycle &amp; Battery Discharge Rule</p>
+            <p style="margin:0;font-size:12px;line-height:1.6;">
+              Once docked at <code>(0, 0)</code>, the battery recharges to <strong>100%</strong> and a <strong>4-hour countdown (04:00:00)</strong> begins before the next scheduled patrol. During movement, every <strong>4 squares moved drains 1% battery</strong> (stationary cleaning does not deplete translation battery).
+            </p>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-close-modal-ok" class="btn btn-dark" style="padding:8px 20px;font-size:13px;" type="button">
+            Got it, Let's Run!
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        // =====================================================================
+        // 1. CONSTANTS, CARPET THEMES & ROOM PRESETS
+        // =====================================================================
+        const CELL_SIZE = 42;
+
+        const CARPET_THEMES = {
+          'warm-beige': {
+            base: '#f4ede4',
+            weaveLight: '#fcf8f3',
+            weaveDark: '#e8ded0',
+            gridLine: 'rgba(180, 160, 140, 0.25)',
+            groomLight: '#faf5ee',
+            groomDark: '#ede2d2',
+            border: '#d6c8b4',
+          },
+          'cozy-slate': {
+            base: '#e2e8f0',
+            weaveLight: '#f1f5f9',
+            weaveDark: '#cbd5e1',
+            gridLine: 'rgba(148, 163, 184, 0.3)',
+            groomLight: '#f8fafc',
+            groomDark: '#cbd5e1',
+            border: '#94a3b8',
+          },
+          'persian-red': {
+            base: '#fbf0ed',
+            weaveLight: '#fff5f2',
+            weaveDark: '#f2ded9',
+            gridLine: 'rgba(215, 140, 130, 0.28)',
+            groomLight: '#fff8f6',
+            groomDark: '#eed4ce',
+            border: '#d9a89f',
+          },
+          'sage-green': {
+            base: '#eef4ed',
+            weaveLight: '#f7faf6',
+            weaveDark: '#dce8da',
+            gridLine: 'rgba(150, 180, 150, 0.28)',
+            groomLight: '#f6fbf5',
+            groomDark: '#d5e4d3',
+            border: '#b8ceb6',
+          },
+        };
+
+        const ROOM_PRESETS = [
+          {
+            id: 'living-room',
+            name: 'Cozy Living Room',
+            description: 'Sofa, coffee table, and TV stand with spilled coffee streaks and hallway dust.',
+            gridWidth: 22,
+            gridHeight: 14,
+            furniture: [
+              { x: 14, y: 2, type: 'sofa' },
+              { x: 15, y: 2, type: 'sofa' },
+              { x: 16, y: 2, type: 'sofa' },
+              { x: 17, y: 2, type: 'sofa' },
+              { x: 14, y: 3, type: 'sofa' },
+              { x: 15, y: 5, type: 'table' },
+              { x: 16, y: 5, type: 'table' },
+              { x: 20, y: 1, type: 'plant' },
+              { x: 20, y: 12, type: 'plant' },
+              { x: 8, y: 12, type: 'tv_stand' },
+              { x: 9, y: 12, type: 'tv_stand' },
+              { x: 10, y: 12, type: 'tv_stand' },
+              { x: 11, y: 12, type: 'tv_stand' },
+            ],
+            dirt: [
+              { x: 14, y: 6, level: 3 },
+              { x: 15, y: 6, level: 3 },
+              { x: 16, y: 6, level: 2 },
+              { x: 17, y: 6, level: 2 },
+              { x: 18, y: 7, level: 1 },
+              { x: 3, y: 8, level: 2 },
+              { x: 4, y: 8, level: 2 },
+              { x: 5, y: 8, level: 2 },
+              { x: 6, y: 8, level: 1 },
+              { x: 8, y: 3, level: 1 },
+              { x: 9, y: 3, level: 1 },
+              { x: 10, y: 3, level: 1 },
+              { x: 2, y: 4, level: 1 },
+              { x: 3, y: 4, level: 1 },
+              { x: 5, y: 10, level: 2 },
+              { x: 6, y: 10, level: 2 },
+            ],
+          },
+          {
+            id: 'dining-room',
+            name: 'Dining Hall & Crumb Trail',
+            description: 'Central dining table obstacle surrounded by chairs and a long trail of snack crumbs.',
+            gridWidth: 22,
+            gridHeight: 14,
+            furniture: [
+              { x: 9, y: 5, type: 'table' },
+              { x: 10, y: 5, type: 'table' },
+              { x: 11, y: 5, type: 'table' },
+              { x: 12, y: 5, type: 'table' },
+              { x: 9, y: 6, type: 'table' },
+              { x: 10, y: 6, type: 'table' },
+              { x: 11, y: 6, type: 'table' },
+              { x: 12, y: 6, type: 'table' },
+              { x: 10, y: 4, type: 'chair' },
+              { x: 11, y: 4, type: 'chair' },
+              { x: 10, y: 7, type: 'chair' },
+              { x: 11, y: 7, type: 'chair' },
+              { x: 2, y: 9, type: 'bookshelf' },
+              { x: 2, y: 10, type: 'bookshelf' },
+              { x: 2, y: 11, type: 'bookshelf' },
+            ],
+            dirt: [
+              { x: 18, y: 2, level: 2 },
+              { x: 17, y: 3, level: 2 },
+              { x: 16, y: 4, level: 2 },
+              { x: 15, y: 4, level: 2 },
+              { x: 14, y: 4, level: 2 },
+              { x: 13, y: 4, level: 3 },
+              { x: 8, y: 7, level: 2 },
+              { x: 7, y: 7, level: 2 },
+              { x: 6, y: 7, level: 1 },
+              { x: 5, y: 7, level: 1 },
+            ],
+          },
+          {
+            id: 'obstacle-test',
+            name: 'Radar & Obstacle Challenge',
+            description: 'Staggered furniture columns testing obstacle avoidance, memory mapping, and R=5 radar detection.',
+            gridWidth: 22,
+            gridHeight: 14,
+            furniture: [
+              { x: 5, y: 2, type: 'sofa' },
+              { x: 5, y: 3, type: 'sofa' },
+              { x: 5, y: 4, type: 'sofa' },
+              { x: 10, y: 8, type: 'table' },
+              { x: 10, y: 9, type: 'table' },
+              { x: 10, y: 10, type: 'table' },
+              { x: 16, y: 3, type: 'bookshelf' },
+              { x: 16, y: 4, type: 'bookshelf' },
+              { x: 16, y: 5, type: 'bookshelf' },
+            ],
+            dirt: [
+              { x: 6, y: 3, level: 3 },
+              { x: 6, y: 4, level: 2 },
+              { x: 11, y: 9, level: 3 },
+              { x: 15, y: 4, level: 2 },
+              { x: 8, y: 5, level: 2 },
+              { x: 9, y: 5, level: 2 },
+              { x: 10, y: 5, level: 1 },
+              { x: 13, y: 12, level: 3 },
+              { x: 14, y: 12, level: 3 },
+              { x: 15, y: 12, level: 2 },
+            ],
+          },
+          {
+            id: 'clean-carpet',
+            name: 'Fresh Pristine Carpet',
+            description: 'Empty carpet canvas ready for custom dirt streaks, muddy paw marks, and furniture placement.',
+            gridWidth: 22,
+            gridHeight: 14,
+            furniture: [
+              { x: 18, y: 2, type: 'plant' },
+            ],
+            dirt: [],
+          },
+        ];
+
+        // =====================================================================
+        // 2. WEB AUDIO SYNTHESIZER
+        // =====================================================================
+        class SoundEngine {
+          constructor() {
+            this.ctx = null;
+            this.enabled = false;
+          }
+
+          initCtx() {
+            if (!this.ctx && typeof window !== 'undefined') {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) {
+                this.ctx = new AudioCtx();
+              }
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          }
+
+          playCleanWhoosh() {
+            if (!this.enabled) return;
+            try {
+              this.initCtx();
+              if (!this.ctx) return;
+              const t = this.ctx.currentTime;
+              const bufferSize = Math.floor(this.ctx.sampleRate * 0.15);
+              const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+              const output = buffer.getChannelData(0);
+              for (let i = 0; i < bufferSize; i++) {
+                output[i] = Math.random() * 2 - 1;
+              }
+              const whiteNoise = this.ctx.createBufferSource();
+              whiteNoise.buffer = buffer;
+
+              const filter = this.ctx.createBiquadFilter();
+              filter.type = 'bandpass';
+              filter.frequency.setValueAtTime(600, t);
+              filter.frequency.exponentialRampToValueAtTime(1400, t + 0.15);
+
+              const gain = this.ctx.createGain();
+              gain.gain.setValueAtTime(0.08, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+
+              whiteNoise.connect(filter);
+              filter.connect(gain);
+              gain.connect(this.ctx.destination);
+              whiteNoise.start(t);
+            } catch (_) {}
+          }
+
+          playRadarPing() {
+            if (!this.enabled) return;
+            try {
+              this.initCtx();
+              if (!this.ctx) return;
+              const t = this.ctx.currentTime;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(880, t);
+              osc.frequency.exponentialRampToValueAtTime(1320, t + 0.08);
+              gain.gain.setValueAtTime(0.05, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.12);
+            } catch (_) {}
+          }
+
+          playDockChime() {
+            if (!this.enabled) return;
+            try {
+              this.initCtx();
+              if (!this.ctx) return;
+              const notes = [523.25, 659.25, 783.99, 1046.5];
+              notes.forEach((freq, idx) => {
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime + idx * 0.08;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(0.06, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.25);
+              });
+            } catch (_) {}
+          }
+        }
+
+        const soundEngine = new SoundEngine();
+
+        // =====================================================================
+        // 3. PATHFINDING UTILITIES (BFS)
+        // =====================================================================
+        function getOrthogonalNeighbors(x, y, width, height) {
+          const dirs = [
+            { x: 1, y: 0 },
+            { x: -1, y: 0 },
+            { x: 0, y: 1 },
+            { x: 0, y: -1 },
+          ];
+          const list = [];
+          for (const d of dirs) {
+            const nx = x + d.x;
+            const ny = y + d.y;
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+              list.push({ x: nx, y: ny });
+            }
+          }
+          return list;
+        }
+
+        function manhattan(a, b) {
+          return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        }
+
+        function euclideanDist(a, b) {
+          return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+        }
+
+        function findPath(start, goal, width, height, isObstacle) {
+          if (start.x === goal.x && start.y === goal.y) {
+            return [start];
+          }
+
+          let targetGoal = goal;
+          if (isObstacle(goal.x, goal.y)) {
+            const neighbors = getOrthogonalNeighbors(goal.x, goal.y, width, height).filter(
+              (p) => !isObstacle(p.x, p.y)
+            );
+            if (neighbors.length === 0) return [];
+            neighbors.sort((a, b) => manhattan(a, start) - manhattan(b, start));
+            targetGoal = neighbors[0];
+          }
+
+          const queue = [start];
+          const cameFrom = new Map();
+          const visited = new Set();
+
+          const startKey = `${start.x},${start.y}`;
+          cameFrom.set(startKey, null);
+          visited.add(startKey);
+
+          let reached = false;
+          let head = 0;
+
+          while (head < queue.length) {
+            const current = queue[head++];
+            if (current.x === targetGoal.x && current.y === targetGoal.y) {
+              reached = true;
+              break;
+            }
+
+            const neighbors = getOrthogonalNeighbors(current.x, current.y, width, height);
+            for (const next of neighbors) {
+              const nextKey = `${next.x},${next.y}`;
+              if (!visited.has(nextKey) && !isObstacle(next.x, next.y)) {
+                visited.add(nextKey);
+                cameFrom.set(nextKey, current);
+                queue.push(next);
+              }
+            }
+          }
+
+          if (!reached) return [];
+
+          const path = [];
+          let curr = targetGoal;
+          while (curr !== null) {
+            path.unshift(curr);
+            const cellKey = `${curr.x},${curr.y}`;
+            curr = cameFrom.get(cellKey) || null;
+          }
+          return path;
+        }
+
+        // =====================================================================
+        // 4. ROBOT BRAIN & DECISION ENGINE
+        // =====================================================================
+        function scanSensor(vacX, vacY, grid, radius = 5) {
+          const width = grid[0].length;
+          const height = grid.length;
+          const spots = [];
+
+          const minX = Math.max(0, Math.floor(vacX - radius));
+          const maxX = Math.min(width - 1, Math.ceil(vacX + radius));
+          const minY = Math.max(0, Math.floor(vacY - radius));
+          const maxY = Math.min(height - 1, Math.ceil(vacY + radius));
+
+          for (let y = minY; y <= maxY; y++) {
+            for (let x = minX; x <= maxX; x++) {
+              const dist = euclideanDist({ x: vacX, y: vacY }, { x, y });
+              if (dist <= radius) {
+                const cell = grid[y][x];
+                if (cell.dirtLevel > 0 && !cell.isFurniture) {
+                  spots.push({
+                    x,
+                    y,
+                    dist: Math.round(dist * 10) / 10,
+                    dirtLevel: cell.dirtLevel,
+                  });
+                }
+              }
+            }
+          }
+
+          spots.sort((a, b) => a.dist - b.dist);
+          return spots;
+        }
+
+        function findNearestDirt(startX, startY, grid) {
+          let nearest = null;
+          let minDist = Infinity;
+          for (let y = 0; y < grid.length; y++) {
+            for (let x = 0; x < grid[0].length; x++) {
+              if (grid[y][x].dirtLevel > 0 && !grid[y][x].isFurniture) {
+                const d = euclideanDist({ x: startX, y: startY }, { x, y });
+                if (d < minDist) {
+                  minDist = d;
+                  nearest = { x, y, dist: Math.round(d * 10) / 10 };
+                }
+              }
+            }
+          }
+          return nearest;
+        }
+
+        function countRemainingDirt(grid) {
+          let count = 0;
+          for (let y = 0; y < grid.length; y++) {
+            for (let x = 0; x < grid[0].length; x++) {
+              if (grid[y][x].dirtLevel > 0 && !grid[y][x].isFurniture) {
+                count++;
+              }
+            }
+          }
+          return count;
+        }
+
+        function formatCycleTimer(seconds) {
+          const h = Math.floor(seconds / 3600);
+          const m = Math.floor((seconds % 3600) / 60);
+          const s = seconds % 60;
+          return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function executeStep(vacuum, grid, stepIndex) {
+          const width = grid[0].length;
+          const height = grid.length;
+
+          const newGrid = grid.map((row) => row.map((cell) => ({ ...cell })));
+          const newVac = {
+            ...vacuum,
+            dockCoord: vacuum.dockCoord ? { ...vacuum.dockCoord } : { x: 0, y: 0 },
+            optimalDockPath: vacuum.optimalDockPath ? [...vacuum.optimalDockPath] : [],
+            targetDirtPath: vacuum.targetDirtPath ? [...vacuum.targetDirtPath] : [],
+            knownObstacles: vacuum.knownObstacles ? [...vacuum.knownObstacles] : [],
+          };
+          let log;
+
+          const currentX = Math.round(newVac.x);
+          const currentY = Math.round(newVac.y);
+          const currentCell = newGrid[currentY] ? newGrid[currentY][currentX] : null;
+          const dockPoint = newVac.dockCoord;
+
+          const isBlocked = (x, y) => {
+            if (y < 0 || y >= height || x < 0 || x >= width) return true;
+            if (newGrid[y][x].isFurniture) return true;
+            return newVac.knownObstacles.some((obs) => obs.x === x && obs.y === y);
+          };
+
+          // 1. ACTIVE CHARGING MODE (AT DOCK WAITING FOR 4-HOUR CYCLE)
+          if (newVac.mode === 'CHARGING') {
+            newVac.sensorRadius = 5;
+            newVac.sensorExpandedR15 = false;
+            newVac.isRoom100Clean = false;
+
+            if (newVac.battery < 100) {
+              newVac.battery = Math.min(100, newVac.battery + 5);
+            }
+
+            newVac.cycleSecondsRemaining = Math.max(0, newVac.cycleSecondsRemaining - 1);
+
+            if (newVac.cycleSecondsRemaining <= 0) {
+              newVac.mode = 'PATROL';
+              newVac.cycleSecondsRemaining = 4 * 3600;
+              newVac.battery = 100;
+              newVac.stepAccumulator = 0;
+              newVac.sensorRadius = 5;
+              newVac.sensorExpandedR15 = false;
+              newVac.isRoom100Clean = false;
+              newVac.dockDetected = false;
+              newVac.activeTargetSpot = null;
+              newVac.targetDirtPath = [];
+              newVac.lastDecision = 'CHOICE_2_MOVE_NEXT_FREE';
+              newVac.decisionExplanation = '4-Hour cycle complete. Sensor radius at R=5. Commencing new cleaning cycle.';
+
+              log = {
+                id: `step-${stepIndex}`,
+                step: stepIndex,
+                time: new Date().toLocaleTimeString(),
+                type: 'CHOICE_2_MOVE_NEXT_FREE',
+                description: 'Cycle initiated from dock after 4 hours (Sensor R=5). Scanning room for dirt.',
+                position: { x: 0, y: 0 },
+                battery: newVac.battery,
+              };
+              return { nextVacuum: newVac, updatedCells: newGrid, logEntry: log };
+            }
+
+            newVac.decisionExplanation = `Docked & charging. Radius reset to R=5. Next scheduled patrol in ${formatCycleTimer(newVac.cycleSecondsRemaining)}.`;
+            return { nextVacuum: newVac, updatedCells: newGrid };
+          }
+
+          // 2. BUMPER SENSOR & PERMANENT INTERNAL MEMORY MAPPING
+          const adjacentDirs = [
+            { x: 1, y: 0 },
+            { x: -1, y: 0 },
+            { x: 0, y: 1 },
+            { x: 0, y: -1 },
+          ];
+          let newlyRecordedObstacle = null;
+
+          for (const d of adjacentDirs) {
+            const nx = currentX + d.x;
+            const ny = currentY + d.y;
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+              if (newGrid[ny][nx].isFurniture) {
+                const isRecorded = newVac.knownObstacles.some((obs) => obs.x === nx && obs.y === ny);
+                if (!isRecorded) {
+                  newVac.knownObstacles.push({ x: nx, y: ny });
+                  newlyRecordedObstacle = { x: nx, y: ny };
+                  newVac.lastRecordedObstacle = { x: nx, y: ny };
+                }
+              }
+            }
+          }
+
+          // 3. SENSOR SCAN & CLEANLINESS EVALUATION
+          const totalDirtyCells = countRemainingDirt(newGrid);
+          const activeRadius = newVac.sensorRadius || (newVac.sensorExpandedR15 ? 15 : 5);
+          const detected = scanSensor(currentX, currentY, newGrid, activeRadius);
+          newVac.detectedSpots = detected;
+
+          if (detected.length > 0 && vacuum.detectedSpots.length === 0) {
+            soundEngine.playRadarPing();
+          }
+
+          const distToDock = euclideanDist({ x: currentX, y: currentY }, dockPoint);
+          newVac.dockDetected = distToDock <= activeRadius;
+
+          // 4. CHOICE 1: STOP AND CLEAN, THEN MOVE
+          if (currentCell && currentCell.dirtLevel > 0 && newVac.mode !== 'RETURNING_TO_DOCK') {
+            const priorDirt = currentCell.dirtLevel;
+            currentCell.dirtLevel = 0;
+            currentCell.cleanedCount = (currentCell.cleanedCount || 0) + 1;
+            currentCell.groomed = true;
+            currentCell.lastCleanedTime = Date.now();
+
+            newVac.totalDirtCleaned += priorDirt;
+            newVac.mode = 'CLEANING';
+            newVac.lastDecision = 'CHOICE_1_STOP_AND_CLEAN';
+            soundEngine.playCleanWhoosh();
+
+            const remainingAfterClean = countRemainingDirt(newGrid);
+            if (remainingAfterClean === 0) {
+              newVac.isRoom100Clean = true;
+              newVac.sensorRadius = 15;
+              newVac.sensorExpandedR15 = true;
+              newVac.activeTargetSpot = null;
+              newVac.targetDirtPath = [];
+
+              const newDistToDock = euclideanDist({ x: currentX, y: currentY }, dockPoint);
+              if (newDistToDock <= 15) {
+                newVac.dockDetected = true;
+                const optimalPath = findPath({ x: currentX, y: currentY }, dockPoint, width, height, isBlocked);
+                newVac.optimalDockPath = optimalPath;
+                newVac.mode = 'OPTIMAL_DOCK_RETURN';
+                newVac.decisionExplanation = `Choice 1: Cleaned FINAL spot! 100% Cleanliness reached. Radar expanded to R=15. Dock detected (${Math.round(newDistToDock * 10) / 10} sq). Following optimal path to dock.`;
+                soundEngine.playDockChime();
+
+                log = {
+                  id: `step-${stepIndex}`,
+                  step: stepIndex,
+                  time: new Date().toLocaleTimeString(),
+                  type: 'CHOICE_1_STOP_AND_CLEAN',
+                  description: `CHOICE 1: Cleaned final spot at (${currentX}, ${currentY}) [100% Clean!]. Radar expanded to R=15. Dock detected -> Optimal return route computed (${Math.max(0, optimalPath.length - 1)} steps).`,
+                  position: { x: currentX, y: currentY },
+                  battery: newVac.battery,
+                };
+                return { nextVacuum: newVac, updatedCells: newGrid, logEntry: log };
+              }
+            }
+
+            newVac.decisionExplanation = `Choice 1: Stopped to clean dirty mark at (${currentX}, ${currentY}). High-power suction active.`;
+            log = {
+              id: `step-${stepIndex}`,
+              step: stepIndex,
+              time: new Date().toLocaleTimeString(),
+              type: 'CHOICE_1_STOP_AND_CLEAN',
+              description: `CHOICE 1: Stopped and cleaned dirt spot at (${currentX}, ${currentY}) [Level ${priorDirt} → Clean].`,
+              position: { x: currentX, y: currentY },
+              battery: newVac.battery,
+            };
+            return { nextVacuum: newVac, updatedCells: newGrid, logEntry: log };
+          }
+
+          // CHOICE 2: MOVE TO THE NEXT FREE SQUARE
+          if (currentCell) {
+            currentCell.groomed = true;
+          }
+
+          if (totalDirtyCells === 0 && !newVac.isRoom100Clean) {
+            newVac.isRoom100Clean = true;
+            newVac.sensorRadius = 15;
+            newVac.sensorExpandedR15 = true;
+          }
+
+          let targetPoint = null;
+
+          // A. RETURNING TO DOCK (100% clean optimal dock return OR manual Return to Dock)
+          if (totalDirtyCells === 0 || newVac.mode === 'RETURNING_TO_DOCK') {
+            if (currentX === dockPoint.x && currentY === dockPoint.y) {
+              newVac.mode = 'CHARGING';
+              newVac.sensorRadius = 5;
+              newVac.sensorExpandedR15 = false;
+              newVac.isRoom100Clean = false;
+              newVac.optimalDockPath = [];
+              newVac.activeTargetSpot = null;
+              newVac.targetDirtPath = [];
+              newVac.cycleSecondsRemaining = 4 * 3600;
+              newVac.lastDecision = 'DECISION_DOCKING';
+              newVac.decisionExplanation = totalDirtyCells === 0
+                ? 'Returned to docking station. Sensor radius reset to R=5. 100% clean cycle complete! 4-Hour cycle timer active.'
+                : 'Returned to docking station. Sensor radius reset to R=5. 4-Hour cycle timer active.';
+              soundEngine.playDockChime();
+
+              log = {
+                id: `step-${stepIndex}`,
+                step: stepIndex,
+                time: new Date().toLocaleTimeString(),
+                type: 'DECISION_DOCKING',
+                description: 'Successfully docked at (0, 0). Sensor radius reset to R=5 until next 100% clean. 4-Hour cycle timer started.',
+                position: { x: 0, y: 0 },
+                battery: newVac.battery,
+              };
+              return { nextVacuum: newVac, updatedCells: newGrid, logEntry: log };
+            }
+
+            if (totalDirtyCells === 0) {
+              newVac.mode = 'OPTIMAL_DOCK_RETURN';
+            }
+            const path = findPath({ x: currentX, y: currentY }, dockPoint, width, height, isBlocked);
+            newVac.optimalDockPath = path;
+
+            if (path.length > 1) {
+              targetPoint = path[1];
+              newVac.decisionExplanation = newVac.mode === 'OPTIMAL_DOCK_RETURN'
+                ? `Choice 2: Returning to dock via optimal path (${path.length - 1} steps). R=15 Radar locked onto dock station.`
+                : `Choice 2: Returning to charging dock (${path.length - 1} steps remaining).`;
+            }
+          }
+
+          // B. DIRECT NAVIGATION TO DETECTED DIRT SPOTS
+          if (!targetPoint && totalDirtyCells > 0 && newVac.mode !== 'RETURNING_TO_DOCK') {
+            let bestTarget = null;
+
+            if (detected.length > 0) {
+              bestTarget = { x: detected[0].x, y: detected[0].y };
+            } else {
+              const nearestGlobal = findNearestDirt(currentX, currentY, newGrid);
+              if (nearestGlobal) {
+                bestTarget = { x: nearestGlobal.x, y: nearestGlobal.y };
+              }
+            }
+
+            if (bestTarget) {
+              const path = findPath({ x: currentX, y: currentY }, bestTarget, width, height, isBlocked);
+              if (path.length > 1) {
+                targetPoint = path[1];
+                newVac.mode = 'DIRECT_CLEAN_TARGET';
+                newVac.activeTargetSpot = bestTarget;
+                newVac.targetDirtPath = path;
+                const d = euclideanDist({ x: currentX, y: currentY }, bestTarget);
+                newVac.decisionExplanation = `Choice 2: Moving directly to detected dirt at (${bestTarget.x}, ${bestTarget.y}) [${Math.round(d * 10) / 10} sq away, avoiding mapped obstacles].`;
+              }
+            }
+          }
+
+          // EXECUTE MOVEMENT TO TARGET POINT (CHOICE 2)
+          if (targetPoint && (targetPoint.x !== currentX || targetPoint.y !== currentY)) {
+            if (isBlocked(targetPoint.x, targetPoint.y)) {
+              if (!newVac.knownObstacles.some((obs) => obs.x === targetPoint.x && obs.y === targetPoint.y)) {
+                newVac.knownObstacles.push({ x: targetPoint.x, y: targetPoint.y });
+                newVac.lastRecordedObstacle = { x: targetPoint.x, y: targetPoint.y };
+              }
+              return { nextVacuum: newVac, updatedCells: newGrid };
+            }
+
+            const dx = targetPoint.x - currentX;
+            const dy = targetPoint.y - currentY;
+            newVac.angle = Math.atan2(dy, dx);
+
+            newVac.x = targetPoint.x;
+            newVac.y = targetPoint.y;
+            newVac.totalCellsTraveled += 1;
+
+            // Battery drain: 1% per 4 spaces moved
+            newVac.stepAccumulator += 1;
+            if (newVac.stepAccumulator >= 4) {
+              newVac.stepAccumulator = 0;
+              newVac.battery = Math.max(0, newVac.battery - 1);
+            }
+
+            newVac.lastDecision = 'CHOICE_2_MOVE_NEXT_FREE';
+
+            let modeDesc = 'Moving directly to detected dirt spot';
+            if (newVac.mode === 'OPTIMAL_DOCK_RETURN') {
+              modeDesc = 'Following optimal shortest path to dock (R=15 Radar active)';
+            } else if (newVac.mode === 'RETURNING_TO_DOCK') {
+              modeDesc = 'Returning to charging dock';
+            }
+
+            let memoryNote = '';
+            if (newlyRecordedObstacle) {
+              memoryNote = ` | Bumper hit furniture at (${newlyRecordedObstacle.x}, ${newlyRecordedObstacle.y}) - permanently mapped into internal memory!`;
+            }
+
+            log = {
+              id: `step-${stepIndex}`,
+              step: stepIndex,
+              time: new Date().toLocaleTimeString(),
+              type: newVac.mode === 'OPTIMAL_DOCK_RETURN' ? 'DECISION_OPTIMAL_DOCK' : 'CHOICE_2_MOVE_NEXT_FREE',
+              description: `CHOICE 2: Moved to (${targetPoint.x}, ${targetPoint.y}) | ${modeDesc}${memoryNote} | Bat: ${newVac.battery}% (${newVac.stepAccumulator}/4)`,
+              position: { x: targetPoint.x, y: targetPoint.y },
+              battery: newVac.battery,
+            };
+          }
+
+          return { nextVacuum: newVac, updatedCells: newGrid, logEntry: log };
+        }
+
+        // =====================================================================
+        // 5. STATE BOOTSTRAP
+        // =====================================================================
+        function createInitialGrid(width, height, preset) {
+          const g = [];
+          for (let y = 0; y < height; y++) {
+            const row = [];
+            for (let x = 0; x < width; x++) {
+              row.push({
+                x,
+                y,
+                dirtLevel: 0,
+                isFurniture: false,
+                furnitureType: undefined,
+                isDock: x === 0 && y === 0,
+                cleanedCount: 0,
+                groomed: false,
+              });
+            }
+            g.push(row);
+          }
+
+          for (const f of preset.furniture) {
+            if (f.y < height && f.x < width) {
+              g[f.y][f.x].isFurniture = true;
+              g[f.y][f.x].furnitureType = f.type;
+            }
+          }
+
+          for (const d of preset.dirt) {
+            if (d.y < height && d.x < width) {
+              g[d.y][d.x].dirtLevel = d.level;
+            }
+          }
+          return g;
+        }
+
+        function createInitialVacuum() {
+          return {
+            x: 0,
+            y: 0,
+            angle: 0,
+            mode: 'CHARGING',
+            lastDecision: 'DECISION_CHARGING',
+            decisionExplanation: 'Docked at home station. Fully charged and scheduled for patrol.',
+            battery: 100,
+            stepAccumulator: 0,
+            totalCellsTraveled: 0,
+            totalDirtCleaned: 0,
+            sensorRadius: 5,
+            sensorExpandedR15: false,
+            detectedSpots: [],
+            activeTargetSpot: null,
+            targetDirtPath: [],
+            firstScanDetectionLine: null,
+            dockDetected: true,
+            dockCoord: { x: 0, y: 0 },
+            optimalDockPath: [],
+            isRoom100Clean: false,
+            knownObstacles: [],
+            lastRecordedObstacle: null,
+            cycleSecondsRemaining: 4 * 3600,
+          };
+        }
+
+        const appState = {
+          selectedPresetId: ROOM_PRESETS[0].id,
+          gridWidth: ROOM_PRESETS[0].gridWidth,
+          gridHeight: ROOM_PRESETS[0].gridHeight,
+          grid: createInitialGrid(ROOM_PRESETS[0].gridWidth, ROOM_PRESETS[0].gridHeight, ROOM_PRESETS[0]),
+          vacuum: createInitialVacuum(),
+          isRunning: false,
+          simSpeed: 1,
+          stepCount: 0,
+          logs: [],
+          toolMode: 'streak',
+          selectedFurnitureType: 'sofa',
+          brushIntensity: 2,
+          showSensorRing: true,
+          showCoordinates: false,
+          soundEnabled: false,
+          carpetTheme: 'warm-beige',
+          hoveredCell: null,
+          isMouseDown: false,
+          lastPaintedCell: null,
+          timerId: null,
+          radarSweepAngle: 0,
+          sweeperBrushAngle: 0,
+          animTick: 0,
+        };
+
+        // =====================================================================
+        // 6. DOM REFERENCES
+        // =====================================================================
+        const canvas = document.getElementById('carpet-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const elDecisionBadge = document.getElementById('hud-decision-badge');
+        const elDecisionExp = document.getElementById('hud-decision-explanation');
+        const elPos = document.getElementById('hud-pos');
+        const elMode = document.getElementById('hud-mode');
+        const elMemory = document.getElementById('hud-memory');
+        const elTicks = document.getElementById('hud-ticks');
+
+        const elBatteryStatus = document.getElementById('hud-battery-status');
+        const elBatteryPct = document.getElementById('hud-battery-pct');
+        const elBatteryAccLabel = document.getElementById('hud-battery-acc-label');
+        const elBatteryBar = document.getElementById('hud-battery-bar');
+        const elBatteryAccFoot = document.getElementById('hud-battery-acc-foot');
+
+        const elCycleStatus = document.getElementById('hud-cycle-status');
+        const elCycleTimer = document.getElementById('hud-cycle-timer');
+        const elCycleSub = document.getElementById('hud-cycle-sub');
+        const btnSkipRest = document.getElementById('btn-skip-rest');
+        const btnPatrolNow = document.getElementById('btn-patrol-now');
+        const btnReturnDock = document.getElementById('btn-return-dock');
+
+        const elRadarTitle = document.getElementById('hud-radar-title');
+        const elRadarBadge = document.getElementById('hud-radar-badge');
+        const elRadarCount = document.getElementById('hud-radar-count');
+        const elRadarUnit = document.getElementById('hud-radar-unit');
+        const elRadarLock = document.getElementById('hud-radar-lock');
+        const elRadarClosest = document.getElementById('hud-radar-closest');
+
+        const elCleanPct = document.getElementById('hud-clean-pct');
+        const elDirtCleaned = document.getElementById('hud-dirt-cleaned');
+        const elDistance = document.getElementById('hud-distance');
+        const elCleanBar = document.getElementById('hud-clean-bar');
+
+        const btnPlayToggle = document.getElementById('btn-play-toggle');
+        const btnStepOne = document.getElementById('btn-step-one');
+        const selectPreset = document.getElementById('select-preset');
+        const selectFurnitureType = document.getElementById('select-furniture-type');
+        const selectCarpetTheme = document.getElementById('select-carpet-theme');
+        const brushIntensityGroup = document.getElementById('brush-intensity-group');
+
+        const btnToolStreak = document.getElementById('tool-streak');
+        const btnToolFurniture = document.getElementById('tool-furniture');
+        const btnToolErase = document.getElementById('tool-erase');
+        const btnToggleCoords = document.getElementById('btn-toggle-coords');
+        const btnToggleRadar = document.getElementById('btn-toggle-radar');
+        const btnToggleSound = document.getElementById('btn-toggle-sound');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+
+        const elLogCount = document.getElementById('log-count');
+        const elLogList = document.getElementById('log-list');
+        const btnClearLogs = document.getElementById('btn-clear-logs');
+
+        const explainerModal = document.getElementById('explainer-modal');
+
+        // =====================================================================
+        // 7. CANVAS RENDERER (60 FPS)
+        // =====================================================================
+        function drawRoundedRect(c, x, y, w, h, r) {
+          c.beginPath();
+          if (typeof c.roundRect === 'function') {
+            c.roundRect(x, y, w, h, r);
+          } else {
+            c.moveTo(x + r, y);
+            c.arcTo(x + w, y, x + w, y + h, r);
+            c.arcTo(x + w, y + h, x, y + h, r);
+            c.arcTo(x, y + h, x, y, r);
+            c.arcTo(x, y, x + w, y, r);
+            c.closePath();
+          }
+        }
+
+        function renderCanvas() {
+          const grid = appState.grid;
+          const vacuum = appState.vacuum;
+          const gridHeight = grid.length;
+          const gridWidth = grid[0] ? grid[0].length : 1;
+          const canvasWidth = gridWidth * CELL_SIZE;
+          const canvasHeight = gridHeight * CELL_SIZE;
+
+          if (canvas.width !== canvasWidth || canvas.height !== canvasHeight) {
+            canvas.width = canvasWidth;
+            canvas.height = canvasHeight;
+          }
+
+          appState.radarSweepAngle = (appState.radarSweepAngle + 0.05) % (Math.PI * 2);
+          appState.sweeperBrushAngle = (appState.sweeperBrushAngle + 0.25) % (Math.PI * 2);
+          appState.animTick += 1;
+
+          const theme = CARPET_THEMES[appState.carpetTheme] || CARPET_THEMES['warm-beige'];
+
+          // 1. Carpet Background & Texture
+          ctx.fillStyle = theme.base;
+          ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+          for (let y = 0; y < gridHeight; y++) {
+            for (let x = 0; x < gridWidth; x++) {
+              const px = x * CELL_SIZE;
+              const py = y * CELL_SIZE;
+              const cell = grid[y][x];
+
+              ctx.fillStyle = (x + y) % 2 === 0 ? theme.weaveLight : theme.weaveDark;
+              ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
+
+              if (cell.groomed && !cell.isFurniture) {
+                ctx.fillStyle = x % 2 === 0 ? theme.groomLight : theme.groomDark;
+                ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(px + 4, py + CELL_SIZE / 2);
+                ctx.lineTo(px + CELL_SIZE - 4, py + CELL_SIZE / 2);
+                ctx.moveTo(px + 8, py + CELL_SIZE / 2 - 4);
+                ctx.lineTo(px + CELL_SIZE - 8, py + CELL_SIZE / 2 - 4);
+                ctx.moveTo(px + 8, py + CELL_SIZE / 2 + 4);
+                ctx.lineTo(px + CELL_SIZE - 8, py + CELL_SIZE / 2 + 4);
+                ctx.stroke();
+              }
+
+              ctx.strokeStyle = theme.gridLine;
+              ctx.lineWidth = 1;
+              ctx.strokeRect(px + 0.5, py + 0.5, CELL_SIZE - 1, CELL_SIZE - 1);
+
+              if (appState.showCoordinates) {
+                ctx.fillStyle = 'rgba(90, 90, 90, 0.48)';
+                ctx.font = '8px monospace';
+                ctx.fillText(`${x},${y}`, px + 3, py + 10);
+              }
+            }
+          }
+
+          // 2. Charging Dock at (0, 0)
+          const dockPx = (vacuum.dockCoord ? vacuum.dockCoord.x : 0) * CELL_SIZE;
+          const dockPy = (vacuum.dockCoord ? vacuum.dockCoord.y : 0) * CELL_SIZE;
+          ctx.save();
+          ctx.fillStyle = '#1e293b';
+          ctx.shadowColor = 'rgba(0,0,0,0.25)';
+          ctx.shadowBlur = 6;
+          drawRoundedRect(ctx, dockPx + 2, dockPy + 2, CELL_SIZE - 4, CELL_SIZE - 4, 8);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(dockPx + CELL_SIZE - 8, dockPy + 12, 4, 6);
+          ctx.fillRect(dockPx + CELL_SIZE - 8, dockPy + 24, 4, 6);
+
+          ctx.fillStyle = vacuum.mode === 'CHARGING' ? '#22c55e' : '#94a3b8';
+          ctx.beginPath();
+          ctx.arc(dockPx + CELL_SIZE / 2 - 4, dockPy + CELL_SIZE / 2, 7, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (vacuum.mode === 'CHARGING') {
+            const pulse = (Math.sin(appState.animTick * 0.1) + 1) * 0.5;
+            ctx.strokeStyle = `rgba(34, 197, 94, ${0.3 + pulse * 0.5})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(dockPx + CELL_SIZE / 2 - 4, dockPy + CELL_SIZE / 2, 9 + pulse * 3, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          if (vacuum.dockDetected) {
+            const beaconPulse = (Math.sin(appState.animTick * 0.15) + 1) * 0.5;
+            ctx.strokeStyle = `rgba(16, 185, 129, ${0.6 + beaconPulse * 0.4})`;
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(dockPx - 1, dockPy - 1, CELL_SIZE + 2, CELL_SIZE + 2);
+
+            ctx.fillStyle = '#10b981';
+            ctx.font = 'bold 8px monospace';
+            ctx.fillText('DOCK LOCKED', dockPx + 2, dockPy + CELL_SIZE + 9);
+          }
+          ctx.restore();
+
+          // 3. Dirt Marks & Streaks
+          for (let y = 0; y < gridHeight; y++) {
+            for (let x = 0; x < gridWidth; x++) {
+              const cell = grid[y][x];
+              if (cell.dirtLevel > 0 && !cell.isFurniture) {
+                const px = x * CELL_SIZE;
+                const py = y * CELL_SIZE;
+                const cx = px + CELL_SIZE / 2;
+                const cy = py + CELL_SIZE / 2;
+
+                ctx.save();
+                if (cell.dirtLevel === 1) {
+                  ctx.fillStyle = 'rgba(120, 113, 108, 0.7)';
+                  for (let i = 0; i < 6; i++) {
+                    const ox = ((i * 13) % (CELL_SIZE - 12)) + 6;
+                    const oy = ((i * 17) % (CELL_SIZE - 12)) + 6;
+                    ctx.beginPath();
+                    ctx.arc(px + ox, py + oy, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                  }
+                } else if (cell.dirtLevel === 2) {
+                  ctx.fillStyle = '#78350f';
+                  ctx.beginPath();
+                  ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+                  ctx.fill();
+
+                  ctx.fillStyle = '#92400e';
+                  for (let i = 0; i < 5; i++) {
+                    const ox = Math.cos(i * 1.25) * 12;
+                    const oy = Math.sin(i * 1.25) * 12;
+                    ctx.beginPath();
+                    ctx.arc(cx + ox, cy + oy, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                  }
+                } else if (cell.dirtLevel === 3) {
+                  const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 15);
+                  grad.addColorStop(0, '#451a03');
+                  grad.addColorStop(0.7, '#78350f');
+                  grad.addColorStop(1, 'rgba(120, 53, 15, 0.2)');
+                  ctx.fillStyle = grad;
+                  ctx.beginPath();
+                  ctx.ellipse(cx, cy, 14, 12, 0.4, 0, Math.PI * 2);
+                  ctx.fill();
+
+                  ctx.fillStyle = '#451a03';
+                  ctx.beginPath();
+                  ctx.arc(cx + 8, cy - 8, 3, 0, Math.PI * 2);
+                  ctx.arc(cx - 7, cy + 9, 2.5, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+                ctx.restore();
+              }
+            }
+          }
+
+          // 4. Furniture Obstacles + Memory Map Brackets
+          for (let y = 0; y < gridHeight; y++) {
+            for (let x = 0; x < gridWidth; x++) {
+              const cell = grid[y][x];
+              if (cell.isFurniture) {
+                const px = x * CELL_SIZE;
+                const py = y * CELL_SIZE;
+                const fType = cell.furnitureType || 'sofa';
+
+                ctx.save();
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetX = 2;
+                ctx.shadowOffsetY = 3;
+
+                if (fType === 'sofa') {
+                  ctx.fillStyle = '#0f766e';
+                  drawRoundedRect(ctx, px + 2, py + 2, CELL_SIZE - 4, CELL_SIZE - 4, 6);
+                  ctx.fill();
+                  ctx.shadowBlur = 0;
+                  ctx.fillStyle = '#115e59';
+                  ctx.fillRect(px + 4, py + 4, CELL_SIZE - 8, 8);
+                  ctx.strokeStyle = '#042f2e';
+                  ctx.lineWidth = 1;
+                  ctx.strokeRect(px + 4, py + 14, CELL_SIZE - 8, CELL_SIZE - 18);
+                } else if (fType === 'table') {
+                  ctx.fillStyle = '#854d0e';
+                  drawRoundedRect(ctx, px + 3, py + 3, CELL_SIZE - 6, CELL_SIZE - 6, 4);
+                  ctx.fill();
+                  ctx.shadowBlur = 0;
+                  ctx.strokeStyle = '#a16207';
+                  ctx.lineWidth = 2;
+                  ctx.strokeRect(px + 6, py + 6, CELL_SIZE - 12, CELL_SIZE - 12);
+                } else if (fType === 'chair') {
+                  ctx.fillStyle = '#475569';
+                  drawRoundedRect(ctx, px + 5, py + 5, CELL_SIZE - 10, CELL_SIZE - 10, 4);
+                  ctx.fill();
+                  ctx.shadowBlur = 0;
+                  ctx.fillStyle = '#64748b';
+                  ctx.fillRect(px + 8, py + 10, CELL_SIZE - 16, CELL_SIZE - 18);
+                } else if (fType === 'plant') {
+                  ctx.shadowBlur = 0;
+                  const cx = px + CELL_SIZE / 2;
+                  const cy = py + CELL_SIZE / 2;
+                  ctx.fillStyle = '#c2410c';
+                  ctx.beginPath();
+                  ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#292524';
+                  ctx.beginPath();
+                  ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#15803d';
+                  for (let i = 0; i < 5; i++) {
+                    const ang = (i * Math.PI * 2) / 5;
+                    ctx.beginPath();
+                    ctx.ellipse(cx + Math.cos(ang) * 9, cy + Math.sin(ang) * 9, 7, 4, ang, 0, Math.PI * 2);
+                    ctx.fill();
+                  }
+                } else if (fType === 'bookshelf' || fType === 'tv_stand') {
+                  ctx.fillStyle = '#3f3f46';
+                  drawRoundedRect(ctx, px + 2, py + 2, CELL_SIZE - 4, CELL_SIZE - 4, 3);
+                  ctx.fill();
+                  ctx.shadowBlur = 0;
+                  ctx.fillStyle = '#dc2626';
+                  ctx.fillRect(px + 5, py + 6, 6, CELL_SIZE - 12);
+                  ctx.fillStyle = '#2563eb';
+                  ctx.fillRect(px + 12, py + 6, 7, CELL_SIZE - 12);
+                  ctx.fillStyle = '#eab308';
+                  ctx.fillRect(px + 20, py + 6, 5, CELL_SIZE - 12);
+                  ctx.fillStyle = '#16a34a';
+                  ctx.fillRect(px + 26, py + 6, 7, CELL_SIZE - 12);
+                }
+
+                // Permanent Memory Map Indicator
+                if (vacuum.knownObstacles && vacuum.knownObstacles.some((obs) => obs.x === x && obs.y === y)) {
+                  ctx.shadowBlur = 0;
+                  ctx.strokeStyle = '#06b6d4';
+                  ctx.lineWidth = 1.5;
+                  const sz = 6;
+                  ctx.beginPath();
+                  ctx.moveTo(px + 1, py + 1 + sz);
+                  ctx.lineTo(px + 1, py + 1);
+                  ctx.lineTo(px + 1 + sz, py + 1);
+                  ctx.moveTo(px + CELL_SIZE - 1, py + CELL_SIZE - 1 - sz);
+                  ctx.lineTo(px + CELL_SIZE - 1, py + CELL_SIZE - 1);
+                  ctx.lineTo(px + CELL_SIZE - 1 - sz, py + CELL_SIZE - 1);
+                  ctx.stroke();
+
+                  ctx.fillStyle = '#06b6d4';
+                  ctx.beginPath();
+                  ctx.arc(px + CELL_SIZE - 4, py + 4, 1.8, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+
+                ctx.restore();
+              }
+            }
+          }
+
+          // 5. Direct Path to Targeted Dirt Spot
+          if (vacuum.targetDirtPath && vacuum.targetDirtPath.length > 1 && vacuum.mode === 'DIRECT_CLEAN_TARGET') {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            vacuum.targetDirtPath.forEach((pt, idx) => {
+              const px = pt.x * CELL_SIZE + CELL_SIZE / 2;
+              const py = pt.y * CELL_SIZE + CELL_SIZE / 2;
+              if (idx === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+
+            ctx.fillStyle = '#f59e0b';
+            vacuum.targetDirtPath.forEach((pt) => {
+              const px = pt.x * CELL_SIZE + CELL_SIZE / 2;
+              const py = pt.y * CELL_SIZE + CELL_SIZE / 2;
+              ctx.beginPath();
+              ctx.arc(px, py, 2, 0, Math.PI * 2);
+              ctx.fill();
+            });
+
+            if (vacuum.activeTargetSpot) {
+              const tpx = vacuum.activeTargetSpot.x * CELL_SIZE + CELL_SIZE / 2;
+              const tpy = vacuum.activeTargetSpot.y * CELL_SIZE + CELL_SIZE / 2;
+              const tPulse = (Math.sin(appState.animTick * 0.2) + 1) * 0.5;
+              ctx.strokeStyle = `rgba(245, 158, 11, ${0.7 + tPulse * 0.3})`;
+              ctx.lineWidth = 2;
+              ctx.setLineDash([]);
+              ctx.beginPath();
+              ctx.arc(tpx, tpy, CELL_SIZE * 0.45 + tPulse * 3, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.fillStyle = '#b45309';
+              ctx.font = 'bold 8px monospace';
+              ctx.fillText('TARGET DIRT', tpx - 26, tpy - CELL_SIZE * 0.5);
+            }
+            ctx.restore();
+          }
+
+          // 6. Optimal Dock Path
+          if (
+            vacuum.optimalDockPath &&
+            vacuum.optimalDockPath.length > 1 &&
+            (vacuum.mode === 'OPTIMAL_DOCK_RETURN' || vacuum.mode === 'RETURNING_TO_DOCK' || vacuum.sensorExpandedR15)
+          ) {
+            ctx.save();
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 5]);
+            ctx.beginPath();
+            vacuum.optimalDockPath.forEach((pt, idx) => {
+              const px = pt.x * CELL_SIZE + CELL_SIZE / 2;
+              const py = pt.y * CELL_SIZE + CELL_SIZE / 2;
+              if (idx === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+
+            ctx.fillStyle = '#34d399';
+            vacuum.optimalDockPath.forEach((pt) => {
+              const px = pt.x * CELL_SIZE + CELL_SIZE / 2;
+              const py = pt.y * CELL_SIZE + CELL_SIZE / 2;
+              ctx.beginPath();
+              ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+              ctx.fill();
+            });
+            ctx.restore();
+          }
+
+          // 7. Sensor Radius (R=5 or R=15)
+          const vacPx = vacuum.x * CELL_SIZE + CELL_SIZE / 2;
+          const vacPy = vacuum.y * CELL_SIZE + CELL_SIZE / 2;
+          const currentRadius = vacuum.sensorRadius || (vacuum.sensorExpandedR15 ? 15 : 5);
+          const sensorRadiusPx = currentRadius * CELL_SIZE;
+
+          if (appState.showSensorRing) {
+            ctx.save();
+            const isR15 = vacuum.sensorExpandedR15 || currentRadius >= 15;
+
+            ctx.strokeStyle = isR15
+              ? 'rgba(16, 185, 129, 0.65)'
+              : vacuum.detectedSpots.length > 0
+              ? 'rgba(239, 68, 68, 0.5)'
+              : 'rgba(56, 189, 248, 0.35)';
+            ctx.lineWidth = isR15 ? 2 : 1.5;
+            ctx.setLineDash(isR15 ? [6, 3] : [4, 4]);
+            ctx.beginPath();
+            ctx.arc(vacPx, vacPy, sensorRadiusPx, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const radarGrad = ctx.createRadialGradient(vacPx, vacPy, 10, vacPx, vacPy, sensorRadiusPx);
+            if (isR15) {
+              radarGrad.addColorStop(0, 'rgba(16, 185, 129, 0.12)');
+              radarGrad.addColorStop(1, 'rgba(16, 185, 129, 0.01)');
+            } else {
+              radarGrad.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
+              radarGrad.addColorStop(1, 'rgba(56, 189, 248, 0.01)');
+            }
+            ctx.fillStyle = radarGrad;
+            ctx.beginPath();
+            ctx.arc(vacPx, vacPy, sensorRadiusPx, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(vacPx, vacPy);
+            ctx.arc(
+              vacPx,
+              vacPy,
+              sensorRadiusPx,
+              appState.radarSweepAngle,
+              appState.radarSweepAngle + (isR15 ? 0.45 : 0.35)
+            );
+            ctx.closePath();
+            const sweepGrad = ctx.createRadialGradient(vacPx, vacPy, 5, vacPx, vacPy, sensorRadiusPx);
+            if (isR15) {
+              sweepGrad.addColorStop(0, 'rgba(16, 185, 129, 0.45)');
+              sweepGrad.addColorStop(1, 'rgba(16, 185, 129, 0.04)');
+            } else {
+              sweepGrad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+              sweepGrad.addColorStop(1, 'rgba(56, 189, 248, 0.05)');
+            }
+            ctx.fillStyle = sweepGrad;
+            ctx.fill();
+
+            if (isR15) {
+              ctx.fillStyle = '#059669';
+              ctx.font = 'bold 9px monospace';
+              ctx.fillText('LONG-RANGE DOCK RADAR: R=15 ACTIVE', vacPx - 95, vacPy - sensorRadiusPx + 14);
+            }
+
+            for (const spot of vacuum.detectedSpots) {
+              const spotX = spot.x * CELL_SIZE + CELL_SIZE / 2;
+              const spotY = spot.y * CELL_SIZE + CELL_SIZE / 2;
+
+              ctx.strokeStyle = '#ef4444';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(spotX, spotY, CELL_SIZE * 0.45, 0, Math.PI * 2);
+              ctx.stroke();
+
+              const pingR = ((appState.animTick * 0.8) % 18) + 8;
+              ctx.strokeStyle = `rgba(239, 68, 68, ${1 - pingR / 26})`;
+              ctx.beginPath();
+              ctx.arc(spotX, spotY, pingR, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.fillStyle = '#b91c1c';
+              ctx.font = 'bold 8px monospace';
+              ctx.fillText(`R=${spot.dist}`, spotX - 10, spotY - CELL_SIZE * 0.5);
+            }
+            ctx.restore();
+          }
+
+          // 8. Vacuum Robot Agent
+          ctx.save();
+          ctx.translate(vacPx, vacPy);
+          ctx.rotate(vacuum.angle);
+
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetX = 1;
+          ctx.shadowOffsetY = 2;
+
+          const robotRadius = CELL_SIZE * 0.42;
+
+          // Dual spinning side sweeper brushes
+          const brushOffset = robotRadius * 0.85;
+          const brushAngles = [Math.PI * 0.28, -Math.PI * 0.28];
+          for (const bAng of brushAngles) {
+            const bx = Math.cos(bAng) * brushOffset;
+            const by = Math.sin(bAng) * brushOffset;
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(appState.sweeperBrushAngle * (bAng > 0 ? 1 : -1));
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 2;
+            for (let k = 0; k < 3; k++) {
+              const kAng = (k * Math.PI * 2) / 3;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(kAng) * 7, Math.sin(kAng) * 7);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.arc(0, 0, robotRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, robotRadius - 1, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.stroke();
+
+          const bodyGrad = ctx.createLinearGradient(-robotRadius, -robotRadius, robotRadius, robotRadius);
+          bodyGrad.addColorStop(0, '#334155');
+          bodyGrad.addColorStop(1, '#0f172a');
+          ctx.fillStyle = bodyGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, robotRadius - 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#020617';
+          ctx.beginPath();
+          ctx.arc(0, 0, robotRadius * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+
+          let statusLedColor = '#3b82f6';
+          if (vacuum.mode === 'CLEANING') statusLedColor = '#a855f7';
+          else if (vacuum.mode === 'CHARGING') statusLedColor = '#22c55e';
+          else if (vacuum.mode === 'NAVIGATING_OBSTACLE' || vacuum.mode === 'DIRECT_CLEAN_TARGET') statusLedColor = '#f59e0b';
+          else if (vacuum.mode === 'OPTIMAL_DOCK_RETURN') statusLedColor = '#10b981';
+          else if (vacuum.battery < 20) statusLedColor = '#dc2626';
+
+          ctx.strokeStyle = statusLedColor;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, robotRadius * 0.38, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = statusLedColor;
+          ctx.fillRect(robotRadius * 0.1, -1.5, robotRadius * 0.22, 3);
+
+          if (vacuum.mode === 'CLEANING') {
+            const pCount = 8;
+            for (let p = 0; p < pCount; p++) {
+              const pAng = appState.animTick * 0.2 + (p * Math.PI * 2) / pCount;
+              const pDist = (appState.animTick * 2 + p * 4) % (robotRadius * 1.4);
+              const px = Math.cos(pAng) * pDist;
+              const py = Math.sin(pAng) * pDist;
+              ctx.fillStyle = 'rgba(216, 180, 254, 0.7)';
+              ctx.beginPath();
+              ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+
+          // 9. Hover Highlight & Brush Preview
+          if (appState.hoveredCell) {
+            const hpx = appState.hoveredCell.x * CELL_SIZE;
+            const hpy = appState.hoveredCell.y * CELL_SIZE;
+            ctx.save();
+            if (appState.toolMode === 'furniture') {
+              ctx.strokeStyle = '#059669';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(hpx + 1, hpy + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+            } else if (appState.toolMode === 'erase') {
+              ctx.strokeStyle = '#dc2626';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(hpx + 1, hpy + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+            } else {
+              ctx.strokeStyle = '#92400e';
+              ctx.lineWidth = 2;
+              ctx.setLineDash([2, 2]);
+              ctx.strokeRect(hpx + 2, hpy + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+            }
+            ctx.restore();
+          }
+
+          requestAnimationFrame(renderCanvas);
+        }
+
+        // =====================================================================
+        // 8. DOM RENDERERS
+        // =====================================================================
+        function renderHud() {
+          const vac = appState.vacuum;
+          const grid = appState.grid;
+          const isDocked = vac.mode === 'CHARGING';
+
+          // Cleanliness math
+          let totalDirtyCells = 0;
+          let totalWalkableCells = 0;
+          for (const row of grid) {
+            for (const cell of row) {
+              if (!cell.isFurniture) {
+                totalWalkableCells++;
+                if (cell.dirtLevel > 0) totalDirtyCells++;
+              }
+            }
+          }
+          const cleanlinessPercent = totalWalkableCells > 0
+            ? Math.round(((totalWalkableCells - totalDirtyCells) / totalWalkableCells) * 100)
+            : 100;
+
+          // Decision badge
+          elDecisionBadge.className = 'decision-badge';
+          if (vac.lastDecision === 'CHOICE_1_STOP_AND_CLEAN') {
+            elDecisionBadge.classList.add('badge-purple');
+            elDecisionBadge.textContent = 'CHOICE 1: STOP & CLEAN TILE';
+          } else if (vac.mode === 'DIRECT_CLEAN_TARGET') {
+            elDecisionBadge.classList.add('badge-amber');
+            elDecisionBadge.textContent = 'DIRECT DIRT HOMING';
+          } else if (vac.lastDecision === 'DECISION_OPTIMAL_DOCK' || vac.mode === 'OPTIMAL_DOCK_RETURN') {
+            elDecisionBadge.classList.add('badge-emerald-lock');
+            elDecisionBadge.textContent = 'OPTIMAL DOCK RETURN (R=15 RADAR)';
+          } else if (vac.lastDecision === 'CHOICE_2_MOVE_NEXT_FREE') {
+            elDecisionBadge.classList.add('badge-emerald');
+            elDecisionBadge.textContent = 'CHOICE 2: MOVE NEXT FREE SQUARE';
+          } else {
+            elDecisionBadge.classList.add('badge-blue');
+            elDecisionBadge.textContent = 'DOCKED AT CHARGING STATION';
+          }
+
+          elDecisionExp.textContent = vac.decisionExplanation || 'System ready on dock. Awaiting start.';
+          elPos.textContent = `Pos: (${Math.round(vac.x)}, ${Math.round(vac.y)})`;
+          elMode.textContent = `Mode: ${vac.mode}`;
+          elMemory.textContent = `Memory Map: ${vac.knownObstacles.length} obstacles`;
+          elTicks.textContent = `Ticks: ${appState.stepCount}`;
+
+          // Battery
+          elBatteryPct.textContent = `${vac.battery}%`;
+          elBatteryPct.className = 'battery-pct ' + (vac.battery >= 50 ? 'text-emerald' : vac.battery >= 20 ? 'text-amber' : 'text-rose');
+          elBatteryBar.style.width = `${vac.battery}%`;
+          elBatteryBar.className = 'progress-fill' + (vac.battery < 20 ? ' low' : '');
+          elBatteryAccLabel.textContent = `(${vac.stepAccumulator}/4 spaces to -1%)`;
+          elBatteryAccFoot.textContent = `Accumulator: ${vac.stepAccumulator}/4`;
+
+          if (isDocked) {
+            elBatteryStatus.textContent = 'Recharging';
+            elBatteryStatus.className = 'text-emerald pulse-icon';
+          } else if (vac.battery < 20) {
+            elBatteryStatus.textContent = 'Low Battery';
+            elBatteryStatus.className = 'text-rose';
+          } else {
+            elBatteryStatus.textContent = 'Active';
+            elBatteryStatus.className = 'text-emerald';
+          }
+
+          // 4-Hour Cycle
+          elCycleStatus.textContent = isDocked ? 'Docked Rest' : 'Patrol Active';
+          elCycleTimer.textContent = formatCycleTimer(vac.cycleSecondsRemaining);
+          elCycleSub.textContent = isDocked ? 'Until next scheduled patrol' : 'Current cycle interval';
+          btnSkipRest.classList.toggle('hidden', !isDocked);
+          btnPatrolNow.classList.toggle('hidden', !isDocked);
+          btnReturnDock.classList.toggle('hidden', isDocked);
+
+          // Sensor Radar
+          const isR15 = vac.sensorExpandedR15;
+          elRadarTitle.textContent = `Sensor Radar (${isR15 ? 'R=15 Wide' : 'R=5'})`;
+          elRadarBadge.textContent = isR15 ? 'Dock Homing (R=15)' : '360° Omnidirectional';
+          elRadarBadge.className = isR15 ? 'text-emerald' : 'text-sky';
+          elRadarCount.textContent = String(vac.detectedSpots.length);
+          elRadarUnit.textContent = `missed dirt spots in ${isR15 ? '15' : '5'}-cell radius`;
+
+          if (vac.dockDetected) {
+            const stepsRem = vac.optimalDockPath.length > 0 ? `${vac.optimalDockPath.length - 1} steps` : 'calculated';
+            elRadarLock.textContent = `✓ Dock station detected! Optimal path: ${stepsRem}`;
+            elRadarLock.className = 'stat-sub text-emerald';
+            elRadarLock.style.fontWeight = '600';
+          } else if (vac.activeTargetSpot) {
+            elRadarLock.textContent = `Homing onto target at (${vac.activeTargetSpot.x}, ${vac.activeTargetSpot.y})`;
+            elRadarLock.className = 'stat-sub text-amber';
+            elRadarLock.style.fontWeight = '600';
+          } else {
+            elRadarLock.textContent = 'Scanning room for dirt';
+            elRadarLock.className = 'stat-sub';
+            elRadarLock.style.fontWeight = '400';
+          }
+
+          if (vac.dockDetected) {
+            elRadarClosest.textContent = 'Dock homing locked onto (0, 0)';
+          } else if (vac.detectedSpots[0]) {
+            const s = vac.detectedSpots[0];
+            elRadarClosest.textContent = `Closest: R=${s.dist} at (${s.x}, ${s.y})`;
+          } else {
+            elRadarClosest.textContent = 'Clear radius around robot';
+          }
+
+          // Cleanliness
+          elCleanPct.textContent = `${cleanlinessPercent}% Clean`;
+          elDirtCleaned.textContent = String(vac.totalDirtCleaned);
+          elDistance.textContent = `Distance traveled: ${vac.totalCellsTraveled} squares`;
+          elCleanBar.style.width = `${cleanlinessPercent}%`;
+        }
+
+        function renderToolbar() {
+          // Play / Pause button
+          btnPlayToggle.classList.toggle('running', appState.isRunning);
+          btnPlayToggle.innerHTML = appState.isRunning
+            ? '<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg><span>Pause</span>'
+            : '<svg class="svg-icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Patrol Room</span>';
+          btnStepOne.disabled = appState.isRunning;
+
+          // Speed buttons
+          document.querySelectorAll('[data-speed]').forEach((btn) => {
+            btn.classList.toggle('active', Number(btn.dataset.speed) === appState.simSpeed);
+          });
+
+          // Tools
+          btnToolStreak.classList.toggle('active-amber', appState.toolMode === 'streak');
+          btnToolFurniture.classList.toggle('active-emerald', appState.toolMode === 'furniture');
+          btnToolErase.classList.toggle('active-rose', appState.toolMode === 'erase');
+
+          brushIntensityGroup.classList.toggle('hidden', appState.toolMode !== 'streak');
+          selectFurnitureType.classList.toggle('hidden', appState.toolMode !== 'furniture');
+
+          document.querySelectorAll('[data-intensity]').forEach((btn) => {
+            btn.classList.toggle('active', Number(btn.dataset.intensity) === appState.brushIntensity);
+          });
+
+          // Toggles
+          btnToggleRadar.classList.toggle('active-sky', appState.showSensorRing);
+          btnToggleCoords.classList.toggle('active-emerald', appState.showCoordinates);
+          btnToggleSound.classList.toggle('active-emerald', appState.soundEnabled);
+          iconSoundOff.classList.toggle('hidden', appState.soundEnabled);
+          iconSoundOn.classList.toggle('hidden', !appState.soundEnabled);
+
+          selectPreset.value = appState.selectedPresetId;
+          selectFurnitureType.value = appState.selectedFurnitureType;
+          selectCarpetTheme.value = appState.carpetTheme;
+        }
+
+        function renderLogs() {
+          const logs = appState.logs;
+          elLogCount.textContent = `(${logs.length} events)`;
+          btnClearLogs.classList.toggle('hidden', logs.length === 0);
+
+          elLogList.innerHTML = '';
+          if (logs.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'log-empty';
+            empty.textContent = 'No movement steps recorded yet. Click "Patrol Room" or "Step 1 Tick" to see live telemetry.';
+            elLogList.appendChild(empty);
+            return;
+          }
+
+          const fragment = document.createDocumentFragment();
+          const slice = logs.slice(0, 50);
+
+          for (const entry of slice) {
+            const isChoice1 = entry.type === 'CHOICE_1_STOP_AND_CLEAN';
+            const isChoice2 = entry.type === 'CHOICE_2_MOVE_NEXT_FREE';
+
+            const row = document.createElement('div');
+            row.className = 'log-item ' + (isChoice1 ? 'choice1' : isChoice2 ? 'choice2' : 'system');
+
+            const iconWrap = document.createElement('div');
+            iconWrap.style.marginTop = '2px';
+            iconWrap.style.flexShrink = '0';
+            if (isChoice1) {
+              iconWrap.innerHTML = '<svg class="svg-icon svg-sm text-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>';
+            } else if (isChoice2) {
+              iconWrap.innerHTML = '<svg class="svg-icon svg-sm text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+            } else {
+              iconWrap.innerHTML = '<svg class="svg-icon svg-sm" style="color:#2563eb;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>';
+            }
+
+            const body = document.createElement('div');
+            body.className = 'log-item-body';
+
+            const meta = document.createElement('div');
+            meta.className = 'log-item-meta';
+            const tag = document.createElement('span');
+            tag.style.fontWeight = '700';
+            tag.textContent = isChoice1 ? 'CHOICE 1 (CLEAN)' : isChoice2 ? 'CHOICE 2 (STEP)' : 'SYSTEM';
+            const timeEl = document.createElement('span');
+            timeEl.textContent = entry.time;
+            meta.appendChild(tag);
+            meta.appendChild(timeEl);
+
+            const desc = document.createElement('p');
+            desc.className = 'log-item-desc';
+            desc.textContent = entry.description;
+
+            body.appendChild(meta);
+            body.appendChild(desc);
+
+            const right = document.createElement('div');
+            right.className = 'log-item-right';
+            const batDiv = document.createElement('div');
+            batDiv.textContent = `Bat: ${entry.battery}%`;
+            const posDiv = document.createElement('div');
+            posDiv.textContent = `(${entry.position.x}, ${entry.position.y})`;
+            right.appendChild(batDiv);
+            right.appendChild(posDiv);
+
+            row.appendChild(iconWrap);
+            row.appendChild(body);
+            row.appendChild(right);
+            fragment.appendChild(row);
+          }
+
+          elLogList.appendChild(fragment);
+        }
+
+        function renderAll() {
+          renderHud();
+          renderToolbar();
+          renderLogs();
+        }
+
+        // =====================================================================
+        // 9. SIMULATION CONTROLS & HANDLERS
+        // =====================================================================
+        function tick() {
+          const nextStep = appState.stepCount + 1;
+          const result = executeStep(appState.vacuum, appState.grid, nextStep);
+          appState.vacuum = result.nextVacuum;
+          appState.grid = result.updatedCells;
+          appState.stepCount = nextStep;
+
+          if (result.logEntry) {
+            appState.logs.unshift(result.logEntry);
+            if (appState.logs.length > 100) {
+              appState.logs.length = 100;
+            }
+            renderLogs();
+          }
+          renderHud();
+        }
+
+        function syncTimer() {
+          if (appState.timerId !== null) {
+            clearInterval(appState.timerId);
+            appState.timerId = null;
+          }
+          if (appState.isRunning) {
+            const intervalMs = Math.max(25, Math.floor(260 / appState.simSpeed));
+            appState.timerId = setInterval(tick, intervalMs);
+          }
+        }
+
+        function setRunning(running) {
+          appState.isRunning = running;
+          syncTimer();
+          renderToolbar();
+        }
+
+        function handleReset() {
+          appState.vacuum = createInitialVacuum();
+          appState.stepCount = 0;
+          appState.isRunning = false;
+          for (const row of appState.grid) {
+            for (const cell of row) {
+              cell.groomed = false;
+            }
+          }
+          syncTimer();
+          renderAll();
+        }
+
+        function handleSelectPreset(presetId) {
+          const preset = ROOM_PRESETS.find((p) => p.id === presetId) || ROOM_PRESETS[0];
+          appState.selectedPresetId = preset.id;
+          appState.gridWidth = preset.gridWidth;
+          appState.gridHeight = preset.gridHeight;
+          appState.grid = createInitialGrid(preset.gridWidth, preset.gridHeight, preset);
+          appState.vacuum = createInitialVacuum();
+          appState.stepCount = 0;
+          appState.logs = [];
+          appState.isRunning = false;
+          syncTimer();
+          renderAll();
+        }
+
+        function handleCellPaint(x, y) {
+          if (x === 0 && y === 0 && (appState.toolMode === 'furniture' || appState.toolMode === 'streak')) {
+            return;
+          }
+          const cell = appState.grid[y] && appState.grid[y][x];
+          if (!cell) return;
+
+          if (appState.toolMode === 'streak') {
+            if (!cell.isFurniture) {
+              cell.dirtLevel = appState.brushIntensity;
+              cell.groomed = false;
+            }
+          } else if (appState.toolMode === 'erase') {
+            cell.dirtLevel = 0;
+          } else if (appState.toolMode === 'furniture') {
+            cell.isFurniture = !cell.isFurniture;
+            cell.furnitureType = appState.selectedFurnitureType;
+            cell.dirtLevel = 0;
+          }
+          renderHud();
+        }
+
+        function getCellFromClientXY(clientX, clientY) {
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) return null;
+          const scaleX = canvas.width / rect.width;
+          const scaleY = canvas.height / rect.height;
+          const xPx = (clientX - rect.left) * scaleX;
+          const yPx = (clientY - rect.top) * scaleY;
+          const gridX = Math.floor(xPx / CELL_SIZE);
+          const gridY = Math.floor(yPx / CELL_SIZE);
+          if (gridX >= 0 && gridX < appState.gridWidth && gridY >= 0 && gridY < appState.gridHeight) {
+            return { x: gridX, y: gridY };
+          }
+          return null;
+        }
+
+        // =====================================================================
+        // 10. EVENT LISTENERS & INITIALIZATION
+        // =====================================================================
+        function init() {
+          // Populate presets dropdown
+          for (const p of ROOM_PRESETS) {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name;
+            selectPreset.appendChild(opt);
+          }
+
+          // Canvas Mouse Events
+          canvas.addEventListener('mousedown', (e) => {
+            appState.isMouseDown = true;
+            const cell = getCellFromClientXY(e.clientX, e.clientY);
+            if (cell) {
+              appState.lastPaintedCell = cell;
+              handleCellPaint(cell.x, cell.y);
+            }
+          });
+
+          canvas.addEventListener('mousemove', (e) => {
+            const cell = getCellFromClientXY(e.clientX, e.clientY);
+            appState.hoveredCell = cell;
+            if (appState.isMouseDown && cell) {
+              if (!appState.lastPaintedCell || appState.lastPaintedCell.x !== cell.x || appState.lastPaintedCell.y !== cell.y) {
+                appState.lastPaintedCell = cell;
+                handleCellPaint(cell.x, cell.y);
+              }
+            }
+          });
+
+          window.addEventListener('mouseup', () => {
+            appState.isMouseDown = false;
+            appState.lastPaintedCell = null;
+          });
+
+          canvas.addEventListener('mouseleave', () => {
+            appState.hoveredCell = null;
+          });
+
+          // Canvas Touch Events
+          canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+              e.preventDefault();
+              appState.isMouseDown = true;
+              const t = e.touches[0];
+              const cell = getCellFromClientXY(t.clientX, t.clientY);
+              if (cell) {
+                appState.lastPaintedCell = cell;
+                handleCellPaint(cell.x, cell.y);
+              }
+            }
+          }, { passive: false });
+
+          canvas.addEventListener('touchmove', (e) => {
+            if (appState.isMouseDown && e.touches.length > 0) {
+              e.preventDefault();
+              const t = e.touches[0];
+              const cell = getCellFromClientXY(t.clientX, t.clientY);
+              if (cell && (!appState.lastPaintedCell || appState.lastPaintedCell.x !== cell.x || appState.lastPaintedCell.y !== cell.y)) {
+                appState.lastPaintedCell = cell;
+                handleCellPaint(cell.x, cell.y);
+              }
+            }
+          }, { passive: false });
+
+          canvas.addEventListener('touchend', () => {
+            appState.isMouseDown = false;
+            appState.lastPaintedCell = null;
+          });
+
+          // Simulation Buttons
+          btnPlayToggle.addEventListener('click', () => {
+            setRunning(!appState.isRunning);
+          });
+
+          btnStepOne.addEventListener('click', () => {
+            setRunning(false);
+            tick();
+          });
+
+          document.getElementById('btn-reset-header').addEventListener('click', handleReset);
+          document.getElementById('btn-reset-toolbar').addEventListener('click', handleReset);
+
+          document.querySelectorAll('[data-speed]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              appState.simSpeed = Number(btn.dataset.speed);
+              syncTimer();
+              renderToolbar();
+            });
+          });
+
+          selectPreset.addEventListener('change', (e) => {
+            handleSelectPreset(e.target.value);
+          });
+
+          // Cycle / Dock Buttons
+          btnSkipRest.addEventListener('click', () => {
+            appState.vacuum.cycleSecondsRemaining = 0;
+            tick();
+          });
+
+          btnPatrolNow.addEventListener('click', () => {
+            appState.vacuum.mode = 'PATROL';
+            appState.vacuum.cycleSecondsRemaining = 4 * 3600;
+            appState.vacuum.battery = 100;
+            appState.vacuum.stepAccumulator = 0;
+            appState.vacuum.sensorRadius = 5;
+            appState.vacuum.sensorExpandedR15 = false;
+            appState.vacuum.isRoom100Clean = false;
+            appState.vacuum.lastDecision = 'CHOICE_2_MOVE_NEXT_FREE';
+            appState.vacuum.decisionExplanation = 'Manual override: launching patrol immediately.';
+            setRunning(true);
+            renderHud();
+          });
+
+          btnReturnDock.addEventListener('click', () => {
+            appState.vacuum.mode = 'RETURNING_TO_DOCK';
+            appState.vacuum.activeTargetSpot = null;
+            appState.vacuum.targetDirtPath = [];
+            appState.vacuum.decisionExplanation = 'Returning directly to charging dock.';
+            renderHud();
+          });
+
+          // Drawing Tools
+          btnToolStreak.addEventListener('click', () => {
+            appState.toolMode = 'streak';
+            renderToolbar();
+          });
+          btnToolFurniture.addEventListener('click', () => {
+            appState.toolMode = 'furniture';
+            renderToolbar();
+          });
+          btnToolErase.addEventListener('click', () => {
+            appState.toolMode = 'erase';
+            renderToolbar();
+          });
+
+          document.querySelectorAll('[data-intensity]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              appState.brushIntensity = Number(btn.dataset.intensity);
+              renderToolbar();
+            });
+          });
+
+          selectFurnitureType.addEventListener('change', (e) => {
+            appState.selectedFurnitureType = e.target.value;
+          });
+
+          document.getElementById('btn-clear-dirt').addEventListener('click', () => {
+            for (const row of appState.grid) {
+              for (const cell of row) {
+                cell.dirtLevel = 0;
+              }
+            }
+            renderHud();
+          });
+
+          // Visual & Sound Toggles
+          selectCarpetTheme.addEventListener('change', (e) => {
+            appState.carpetTheme = e.target.value;
+          });
+
+          btnToggleRadar.addEventListener('click', () => {
+            appState.showSensorRing = !appState.showSensorRing;
+            renderToolbar();
+          });
+
+          btnToggleCoords.addEventListener('click', () => {
+            appState.showCoordinates = !appState.showCoordinates;
+            renderToolbar();
+          });
+
+          btnToggleSound.addEventListener('click', () => {
+            appState.soundEnabled = !appState.soundEnabled;
+            soundEngine.enabled = appState.soundEnabled;
+            renderToolbar();
+          });
+
+          btnClearLogs.addEventListener('click', () => {
+            appState.logs = [];
+            renderLogs();
+          });
+
+          // Modal open/close
+          const openModal = () => explainerModal.classList.add('open');
+          const closeModal = () => explainerModal.classList.remove('open');
+
+          document.getElementById('btn-open-explainer-header').addEventListener('click', openModal);
+          document.getElementById('btn-open-explainer-toolbar').addEventListener('click', openModal);
+          document.getElementById('btn-close-modal-x').addEventListener('click', closeModal);
+          document.getElementById('btn-close-modal-ok').addEventListener('click', closeModal);
+          explainerModal.addEventListener('click', (e) => {
+            if (e.target === explainerModal) closeModal();
+          });
+          window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && explainerModal.classList.contains('open')) {
+              closeModal();
+            }
+          });
+
+          renderAll();
+          requestAnimationFrame(renderCanvas);
+        }
+
+        init();
+      })();
+    </script>
+  </body>
+</html>
