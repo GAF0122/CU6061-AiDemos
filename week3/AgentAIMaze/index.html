@@ -1,0 +1,2618 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PathLab Maze Studio — Pathfinding &amp; Squad Routing Visualizer</title>
+  <meta name="description" content="Interactive grid maze pathfinding visualizer comparing BFS, DFS, Dijkstra, and A* alongside a dynamic Squad & Bottleneck routing simulation." />
+  <meta property="og:title" content="PathLab Maze Studio — Pathfinding & Squad Routing Visualizer" />
+  <meta property="og:description" content="Interactive grid maze pathfinding visualizer comparing BFS, DFS, Dijkstra, and A* alongside a dynamic Squad & Bottleneck routing simulation." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-hairline: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+
+      --accent: #0284C7;
+      --accent-hover: #0369A1;
+      --accent-soft: #E0F2FE;
+
+      --start-color: #059669;
+      --start-bg: #D1FAE5;
+      --goal-color: #DC2626;
+      --goal-bg: #FEE2E2;
+      --wall-color: #1E293B;
+      --mud-color: #92400E;
+      --mud-bg: #FEF3C7;
+      --visited-bg: #BAE6FD;
+      --visited-border: #7DD3FC;
+      --frontier-bg: #38BDF8;
+      --path-bg: #F59E0B;
+      --path-border: #D97706;
+
+      --waypoint-color: #4F46E5;
+      --waypoint-bg: #E0E7FF;
+      --bridge-bg: #FEF9C3;
+      --bridge-border: #EAB308;
+      --detour-agent: #7C3AED;
+      --bridge-agent: #0284C7;
+      --obstacle-color: #B91C1C;
+
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .tabular {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Bar (3-zone contract) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .brand-wordmark {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-link {
+      background: none;
+      border: none;
+      padding: 6px 2px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border-bottom: 2px solid transparent;
+      transition: color var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .nav-link:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-link.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--accent);
+    }
+
+    .topbar-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 18px;
+      border-radius: var(--radius-md);
+      border: none;
+      background: var(--text-primary);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .topbar-cta:hover {
+      background: #1E293B;
+    }
+
+    .topbar-cta.running {
+      background: var(--goal-color);
+    }
+
+    /* Main Workspace Layout */
+    .workspace {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .topbar-nav {
+        display: none;
+      }
+    }
+
+    /* Stage Container */
+    .stage-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Workspace Toolbar */
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .seg-btn {
+      min-height: 34px;
+      padding: 6px 14px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .tool-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-tool {
+      min-height: 38px;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .btn-tool:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .btn-tool.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #075985;
+      font-weight: 600;
+    }
+
+    .select-clean {
+      min-height: 38px;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .swatch-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Sub-toolbar for Algorithm Mode View Selection */
+    .algo-subbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hint-text {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Algorithm Grids */
+    .algo-grid-compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .algo-grid-single {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    @media (max-width: 780px) {
+      .algo-grid-compare {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .algo-board-card {
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-canvas);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .algo-board-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .algo-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .algo-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .algo-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .algo-stats-inline {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .algo-status-text {
+      font-weight: 600;
+    }
+
+    .algo-status-text.found { color: var(--start-color); }
+    .algo-status-text.searching { color: var(--accent); }
+    .algo-status-text.nopath { color: var(--goal-color); }
+
+    /* Grid Canvas (DOM Grid) */
+    .maze-grid-wrap {
+      position: relative;
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .maze-grid {
+      display: grid;
+      width: 100%;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      border-right: 1px solid #EEF2F6;
+      border-bottom: 1px solid #EEF2F6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: crosshair;
+      position: relative;
+      transition: background-color 100ms ease;
+    }
+
+    .algo-grid-compare .cell {
+      font-size: 9px;
+    }
+
+    .cell.wall {
+      background-color: var(--wall-color);
+      border-color: #0F172A;
+    }
+
+    .cell.mud {
+      background-color: var(--mud-bg);
+      color: var(--mud-color);
+    }
+
+    .cell.mud::after {
+      content: '5';
+      font-family: var(--font-mono);
+      font-size: 0.72em;
+      opacity: 0.7;
+    }
+
+    .cell.visited {
+      background-color: var(--visited-bg);
+      border-color: #A5D8F3;
+    }
+
+    .cell.mud.visited {
+      background-color: #FDE68A;
+    }
+
+    .cell.frontier {
+      background-color: var(--frontier-bg);
+      border-color: #0EA5E9;
+    }
+
+    .cell.path {
+      background-color: var(--path-bg);
+      border-color: var(--path-border);
+      color: #FFFFFF;
+    }
+
+    .cell.start {
+      background-color: var(--start-color) !important;
+      border-color: #047857 !important;
+      color: #FFFFFF;
+      cursor: grab;
+    }
+
+    .cell.goal {
+      background-color: var(--goal-color) !important;
+      border-color: #B91C1C !important;
+      color: #FFFFFF;
+      cursor: grab;
+    }
+
+    /* Squad Mode Specific Cell & Overlay Styling */
+    .cell.bridge-zone {
+      background-color: #FEFCE8;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 4px,
+        rgba(234, 179, 8, 0.16) 4px,
+        rgba(234, 179, 8, 0.16) 8px
+      );
+    }
+
+    .cell.detour-zone {
+      background-color: #F5F3FF;
+    }
+
+    .cell.waypoint {
+      background-color: var(--waypoint-bg);
+      border-color: #A5B4FC;
+      color: var(--waypoint-color);
+    }
+
+    .cell.heat-low { background-color: rgba(14, 165, 233, 0.12); }
+    .cell.heat-med { background-color: rgba(245, 158, 11, 0.22); }
+    .cell.heat-high { background-color: rgba(220, 38, 38, 0.28); }
+
+    .squad-overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .squad-actors-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .actor-token {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+      transition: transform 110ms linear;
+      will-change: transform;
+    }
+
+    .agent-badge {
+      width: 84%;
+      height: 84%;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: #FFFFFF;
+      box-shadow: 0 2px 4px rgba(15, 23, 42, 0.28);
+      border: 2px solid #FFFFFF;
+    }
+
+    .agent-badge.route-bridge { background: var(--bridge-agent); }
+    .agent-badge.route-detour { background: var(--detour-agent); }
+    .agent-badge.route-arrived { background: var(--start-color); opacity: 0.78; }
+
+    .obstacle-block {
+      width: 86%;
+      height: 86%;
+      border-radius: 4px;
+      background: repeating-linear-gradient(
+        45deg,
+        #B91C1C,
+        #B91C1C 4px,
+        #F59E0B 4px,
+        #F59E0B 8px
+      );
+      border: 1.5px solid #7F1D1D;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      font-size: 9px;
+      font-weight: 700;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Right Control & Telemetry Deck */
+    .control-deck {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .deck-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .deck-heading {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .playback-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      min-height: 40px;
+      padding: 8px 14px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--transition-fast);
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-secondary {
+      min-height: 40px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--transition-fast);
+    }
+
+    .btn-secondary:hover { background: var(--bg-subtle); }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .slider-label-row strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .toggle-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Telemetry Tables & KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .kpi-item {
+      padding: 10px 12px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .data-table th {
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 6px 6px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .data-table td {
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .data-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .route-label-bridge {
+      color: var(--bridge-agent);
+      font-weight: 600;
+    }
+
+    .route-label-detour {
+      color: var(--detour-agent);
+      font-weight: 600;
+    }
+
+    .route-label-arrived {
+      color: var(--start-color);
+      font-weight: 600;
+    }
+
+    .roster-scroll {
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .callout-note {
+      font-size: 13px;
+      color: var(--text-secondary);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin: 0;
+    }
+
+    /* Legend Grid */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-box {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1px solid rgba(15, 23, 42, 0.15);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* Field Guide Drawer / Section */
+    .guide-section {
+      max-width: 1440px;
+      margin: 0 auto 40px;
+      padding: 0 24px;
+    }
+
+    .guide-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 20px;
+    }
+
+    .guide-col h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .guide-col p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .actor-token, .cell, .btn-tool, .topbar-cta {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar (3-Zone Contract) -->
+  <header class="topbar">
+    <a href="#" class="brand-wordmark" id="brandHome">PathLab</a>
+    <nav class="topbar-nav" aria-label="Workspace sections">
+      <button type="button" class="nav-link active" id="navAlgo">Algorithm Mode</button>
+      <button type="button" class="nav-link" id="navSquad">Squad &amp; Bottleneck</button>
+      <button type="button" class="nav-link" id="navClearWalls">Clear Walls</button>
+      <button type="button" class="nav-link" id="navGuide">How It Works</button>
+    </nav>
+    <button type="button" class="topbar-cta" id="topRunBtn">Run Simulation</button>
+  </header>
+
+  <!-- Main Two-Zone Sandbox -->
+  <main class="workspace">
+    <!-- Left Zone: Interactive Grid Stage -->
+    <section class="stage-panel" aria-label="Interactive Maze Grid Stage">
+      <div class="toolbar-row">
+        <div class="segmented" role="tablist" aria-label="Simulation Mode">
+          <button type="button" role="tab" aria-selected="true" class="seg-btn active" id="modeAlgoBtn">Algorithm Mode</button>
+          <button type="button" role="tab" aria-selected="false" class="seg-btn" id="modeSquadBtn">Squad &amp; Bottleneck</button>
+        </div>
+
+        <div class="tool-group" aria-label="Grid Editing Tools">
+          <button type="button" class="btn-tool active" id="toolWallBtn">
+            <span class="swatch-dot" style="background: var(--wall-color);"></span>
+            Draw Walls
+          </button>
+          <button type="button" class="btn-tool" id="toolMudBtn">
+            <span class="swatch-dot" style="background: #F59E0B;"></span>
+            Weight Mud (5×)
+          </button>
+          <button type="button" class="btn-tool" id="toolStartBtn">
+            <span class="swatch-dot" style="background: var(--start-color);"></span>
+            Move Start
+          </button>
+          <button type="button" class="btn-tool" id="toolGoalBtn">
+            <span class="swatch-dot" style="background: var(--goal-color);"></span>
+            Move Goal
+          </button>
+          <button type="button" class="btn-tool hidden" id="toolWaypointBtn">
+            <span class="swatch-dot" style="background: var(--waypoint-color);"></span>
+            Toggle Waypoint
+          </button>
+        </div>
+
+        <div class="tool-group">
+          <select id="presetSelect" class="select-clean" aria-label="Map Preset"></select>
+          <button type="button" class="btn-tool" id="clearRunBtn">Clear Paths</button>
+          <button type="button" class="btn-tool" id="clearMapBtn">Clear Walls</button>
+        </div>
+      </div>
+
+      <!-- Algorithm Mode Subbar -->
+      <div id="algoSubbar" class="algo-subbar">
+        <div class="segmented" role="tablist" aria-label="Algorithm View">
+          <button type="button" class="seg-btn active" data-algoview="compare">Compare All 4</button>
+          <button type="button" class="seg-btn" data-algoview="bfs">BFS</button>
+          <button type="button" class="seg-btn" data-algoview="dfs">DFS</button>
+          <button type="button" class="seg-btn" data-algoview="dijkstra">Dijkstra</button>
+          <button type="button" class="seg-btn" data-algoview="astar">A*</button>
+        </div>
+        <p class="hint-text">Click or drag cells to toggle walls · Drag Start (S) or Goal (G) directly to move</p>
+      </div>
+
+      <!-- Squad Mode Subbar -->
+      <div id="squadSubbar" class="algo-subbar hidden">
+        <div class="hint-text" style="color: var(--text-secondary); font-weight: 500;">
+          Direct Narrow Bridge (short, single-file queue) vs. Longer Alternative Route (upper corridor, faster under congestion)
+        </div>
+        <p class="hint-text">Click walls to reshape routes · Drag S or G · Toggle waypoints</p>
+      </div>
+
+      <!-- Algorithm Mode Stage -->
+      <div id="algoStage" class="algo-grid-compare"></div>
+
+      <!-- Squad & Bottleneck Mode Stage -->
+      <div id="squadStage" class="hidden">
+        <div class="maze-grid-wrap" id="squadGridWrap">
+          <div class="maze-grid" id="squadGrid"></div>
+          <svg class="squad-overlay-svg" id="squadOverlaySvg" viewBox="0 0 2600 1500" preserveAspectRatio="none"></svg>
+          <div class="squad-actors-layer" id="squadActorsLayer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Zone: Control & Telemetry Deck -->
+    <aside class="control-deck" aria-label="Simulation Controls and Telemetry">
+      <!-- Playback Controls -->
+      <div class="deck-card">
+        <h2 class="deck-heading">Playback Controls</h2>
+        <div class="playback-row">
+          <button type="button" class="btn-primary" id="playPauseBtn">Play</button>
+          <button type="button" class="btn-secondary" id="stepBtn">Step</button>
+          <button type="button" class="btn-secondary" id="resetRunBtn">Reset</button>
+        </div>
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <span>Step Animation Delay</span>
+            <strong class="tabular" id="speedValueLabel">75 ms/step</strong>
+          </div>
+          <input type="range" id="speedSlider" min="15" max="320" step="5" value="75" aria-label="Step Animation Delay in milliseconds" />
+        </div>
+      </div>
+
+      <!-- Algorithm Telemetry Card -->
+      <div class="deck-card" id="algoTelemetryCard">
+        <h2 class="deck-heading">Live Algorithm Telemetry</h2>
+        <div class="kpi-strip">
+          <div class="kpi-item">
+            <span class="kpi-label">Live Timer</span>
+            <span class="kpi-value tabular" id="algoGlobalTimer">0.00 s</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Total Nodes Expanded</span>
+            <span class="kpi-value tabular" id="algoTotalNodes">0</span>
+          </div>
+        </div>
+        <table class="data-table" aria-label="Algorithm Comparison Metrics">
+          <thead>
+            <tr>
+              <th>Algorithm</th>
+              <th>Nodes</th>
+              <th>Cost</th>
+              <th>Time</th>
+              <th>State</th>
+            </tr>
+          </thead>
+          <tbody id="algoCompareTbody"></tbody>
+        </table>
+        <p class="callout-note" id="algoInsightText">
+          Press Play or Step to race BFS, DFS, Dijkstra, and A* on the identical grid.
+        </p>
+      </div>
+
+      <!-- Squad & Bottleneck Controls & Telemetry Card -->
+      <div class="deck-card hidden" id="squadTelemetryCard">
+        <h2 class="deck-heading">Squad &amp; Bottleneck Telemetry</h2>
+        <div class="kpi-strip">
+          <div class="kpi-item">
+            <span class="kpi-label">Arrived / Total</span>
+            <span class="kpi-value tabular" id="squadArrivedKpi">0 / 8</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Simulation Clock</span>
+            <span class="kpi-value tabular" id="squadTimerKpi">0.00 s (t=0)</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Bridge vs. Detour</span>
+            <span class="kpi-value tabular" id="squadSplitKpi">0 B / 0 R</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Bridge Queue Wait</span>
+            <span class="kpi-value tabular" id="squadQueueKpi">+0 ticks</span>
+          </div>
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <span>Squad Size</span>
+            <strong class="tabular" id="squadSizeLabel">8 agents</strong>
+          </div>
+          <input type="range" id="squadSizeSlider" min="4" max="12" step="1" value="8" aria-label="Squad Size" />
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <span>Congestion Reroute Sensitivity</span>
+            <strong class="tabular" id="congestionWeightLabel">6× queue</strong>
+          </div>
+          <input type="range" id="congestionSlider" min="1" max="12" step="1" value="6" aria-label="Congestion Reroute Sensitivity" />
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-item">
+            <span>Moving Patrolling Obstacles</span>
+            <input type="checkbox" id="toggleObstacles" checked />
+          </label>
+          <label class="toggle-item">
+            <span>Route via Waypoints (W1 → W2)</span>
+            <input type="checkbox" id="toggleWaypoints" checked />
+          </label>
+          <label class="toggle-item">
+            <span>Show Live Congestion Heatmap</span>
+            <input type="checkbox" id="toggleHeatmap" checked />
+          </label>
+        </div>
+
+        <p class="callout-note" id="squadInsightText">
+          Agents evaluate live bottleneck wait times. Once the narrow bridge backs up, trailing agents dynamically divert onto the longer upper corridor to arrive sooner.
+        </p>
+
+        <div class="roster-scroll">
+          <table class="data-table" aria-label="Squad Agent Status">
+            <thead>
+              <tr>
+                <th>Unit</th>
+                <th>Route</th>
+                <th>Status</th>
+                <th>ETA / Done</th>
+              </tr>
+            </thead>
+            <tbody id="squadRosterTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Legend Card -->
+      <div class="deck-card">
+        <h2 class="deck-heading">Map Legend</h2>
+        <div class="legend-grid" id="legendGrid"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Concise Field Guide Section -->
+  <section class="guide-section" id="fieldGuideSection" aria-label="Pathfinding Field Guide">
+    <div class="guide-card">
+      <div class="guide-col">
+        <h3>BFS &amp; DFS (Unweighted)</h3>
+        <p>Breadth-First Search uses a FIFO queue to expand outward in uniform rings, guaranteeing the fewest hops on unweighted grids. Depth-First Search uses a LIFO stack, diving down a single corridor before backtracking—often producing winding, suboptimal paths.</p>
+      </div>
+      <div class="guide-col">
+        <h3>Dijkstra &amp; A* (Weighted)</h3>
+        <p>Dijkstra's algorithm expands the lowest cumulative cost node g(n) first, navigating around 5× mud tiles optimally. A* adds a Manhattan heuristic h(n) toward the Goal (f = g + h), cutting explored nodes dramatically while preserving optimality.</p>
+      </div>
+      <div class="guide-col">
+        <h3>Dynamic Bottleneck Rerouting</h3>
+        <p>In Squad Mode, only one agent occupies each narrow bridge tile at a time and crossing takes extra ticks. As a queue forms, trailing agents sum path distance plus predicted queue delay—rerouting onto the longer corridor when its total travel time is faster.</p>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================
+         SHARED UTILITIES & MIN-HEAP
+         ========================================================= */
+      class MinHeap {
+        constructor(compareFn) {
+          this.data = [];
+          this.compare = compareFn;
+        }
+        get size() { return this.data.length; }
+        push(item) {
+          this.data.push(item);
+          this._bubbleUp(this.data.length - 1);
+        }
+        pop() {
+          if (this.data.length === 0) return null;
+          const top = this.data[0];
+          const last = this.data.pop();
+          if (this.data.length > 0) {
+            this.data[0] = last;
+            this._sinkDown(0);
+          }
+          return top;
+        }
+        _bubbleUp(idx) {
+          while (idx > 0) {
+            const p = (idx - 1) >> 1;
+            if (this.compare(this.data[idx], this.data[p]) >= 0) break;
+            [this.data[idx], this.data[p]] = [this.data[p], this.data[idx]];
+            idx = p;
+          }
+        }
+        _sinkDown(idx) {
+          const n = this.data.length;
+          while (true) {
+            let best = idx;
+            const l = (idx << 1) + 1;
+            const r = l + 1;
+            if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+            if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+            if (best === idx) break;
+            [this.data[idx], this.data[best]] = [this.data[best], this.data[idx]];
+            idx = best;
+          }
+        }
+      }
+
+      const DIRS = [
+        [-1, 0], // Up
+        [0, 1],  // Right
+        [1, 0],  // Down
+        [0, -1], // Left
+      ];
+
+      function keyOf(r, c) {
+        return r + ',' + c;
+      }
+
+      function formatSeconds(ms) {
+        return (ms / 1000).toFixed(2) + ' s';
+      }
+
+      /* =========================================================
+         GLOBAL APP STATE
+         ========================================================= */
+      const state = {
+        mode: 'algo', // 'algo' | 'squad'
+        tool: 'wall', // 'wall' | 'mud' | 'start' | 'goal' | 'waypoint'
+        isRunning: false,
+        stepDelayMs: 75,
+        timerHandle: null,
+        lastTickTime: 0,
+        isPointerDown: false,
+        dragMode: null, // 'wall-add' | 'wall-remove' | 'mud' | 'start' | 'goal'
+        algoView: 'compare', // 'compare' | 'bfs' | 'dfs' | 'dijkstra' | 'astar'
+      };
+
+      /* =========================================================
+         ALGORITHM MODE STATE & PRESETS
+         ========================================================= */
+      const ALGO_ROWS = 14;
+      const ALGO_COLS = 24;
+      const ALGO_META = {
+        bfs: { id: 'bfs', name: 'BFS', subtitle: 'Unweighted · Queue (FIFO)' },
+        dfs: { id: 'dfs', name: 'DFS', subtitle: 'Unweighted · Stack (LIFO)' },
+        dijkstra: { id: 'dijkstra', name: 'Dijkstra', subtitle: 'Weighted · Lowest g(n)' },
+        astar: { id: 'astar', name: 'A*', subtitle: 'Heuristic · f(n) = g + h' },
+      };
+
+      const algoState = {
+        grid: [], // 0=empty, 1=wall, 2=mud(cost 5)
+        start: { r: 7, c: 2 },
+        goal: { r: 7, c: 21 },
+        engines: {},
+        cellEls: {}, // key: algoId -> 2D array of DOM cells
+        globalElapsedMs: 0,
+        preset: 'classic',
+      };
+
+      function createEmptyAlgoGrid() {
+        return Array.from({ length: ALGO_ROWS }, () => Array(ALGO_COLS).fill(0));
+      }
+
+      function applyAlgoPreset(name) {
+        algoState.preset = name;
+        const g = createEmptyAlgoGrid();
+        algoState.start = { r: 7, c: 2 };
+        algoState.goal = { r: 7, c: 21 };
+
+        if (name === 'classic') {
+          // Concave U-trap + staggered chambers + weighted mud strip
+          for (let r = 2; r <= 11; r++) g[r][10] = 1;
+          for (let c = 6; c <= 10; c++) { g[2][c] = 1; g[11][c] = 1; }
+          g[6][15] = 1; g[7][15] = 1; g[8][15] = 1; g[9][15] = 1; g[4][15] = 1; g[5][15] = 1;
+          for (let r = 0; r <= 5; r++) g[r][18] = 1;
+          for (let r = 9; r < ALGO_ROWS; r++) g[r][18] = 1;
+          // Mud patch near upper bypass so Dijkstra & A* differentiate from BFS
+          for (let r = 0; r <= 1; r++) {
+            for (let c = 11; c <= 14; c++) g[r][c] = 2;
+          }
+        } else if (name === 'weighted') {
+          algoState.start = { r: 7, c: 2 };
+          algoState.goal = { r: 7, c: 21 };
+          // Direct path has heavy mud swamp; flanking clear corridors
+          for (let r = 3; r <= 10; r++) {
+            for (let c = 8; c <= 15; c++) {
+              g[r][c] = 2;
+            }
+          }
+          g[2][11] = 1; g[2][12] = 1;
+          g[11][11] = 1; g[11][12] = 1;
+        } else if (name === 'spiral') {
+          for (let c = 5; c <= 18; c++) g[2][c] = 1;
+          for (let r = 2; r <= 11; r++) g[r][18] = 1;
+          for (let c = 5; c <= 18; c++) g[11][c] = 1;
+          for (let r = 5; r <= 11; r++) g[r][5] = 1;
+          for (let c = 5; c <= 15; c++) g[5][c] = 1;
+          for (let r = 5; r <= 8; r++) g[r][15] = 1;
+          algoState.start = { r: 7, c: 12 };
+          algoState.goal = { r: 1, c: 22 };
+        } else if (name === 'random') {
+          for (let r = 0; r < ALGO_ROWS; r++) {
+            for (let c = 0; c < ALGO_COLS; c++) {
+              if ((r === algoState.start.r && c === algoState.start.c) ||
+                  (r === algoState.goal.r && c === algoState.goal.c)) continue;
+              const rnd = Math.random();
+              if (rnd < 0.24) g[r][c] = 1;
+              else if (rnd < 0.32) g[r][c] = 2;
+            }
+          }
+        }
+        // Ensure start & goal cells are clear
+        g[algoState.start.r][algoState.start.c] = 0;
+        g[algoState.goal.r][algoState.goal.c] = 0;
+        algoState.grid = g;
+        resetAlgoEngines();
+      }
+
+      function initAlgoEngine(id) {
+        const sr = algoState.start.r;
+        const sc = algoState.start.c;
+        const sk = keyOf(sr, sc);
+        const engine = {
+          id,
+          status: 'idle', // 'idle' | 'searching' | 'found' | 'nopath'
+          visited: new Set(),
+          frontier: new Set([sk]),
+          parent: new Map(),
+          dist: new Map([[sk, 0]]),
+          path: [],
+          pathCost: 0,
+          elapsedMs: 0,
+          structure: null,
+        };
+
+        if (id === 'bfs' || id === 'dfs') {
+          engine.structure = [[sr, sc]];
+        } else if (id === 'dijkstra') {
+          engine.structure = new MinHeap((a, b) => a.g - b.g);
+          engine.structure.push({ r: sr, c: sc, g: 0 });
+        } else if (id === 'astar') {
+          engine.structure = new MinHeap((a, b) => a.f - b.f || a.h - b.h);
+          const h = Math.abs(sr - algoState.goal.r) + Math.abs(sc - algoState.goal.c);
+          engine.structure.push({ r: sr, c: sc, g: 0, h, f: h });
+        }
+        return engine;
+      }
+
+      function resetAlgoEngines() {
+        stopSimulation();
+        algoState.globalElapsedMs = 0;
+        ['bfs', 'dfs', 'dijkstra', 'astar'].forEach((id) => {
+          algoState.engines[id] = initAlgoEngine(id);
+        });
+        renderAlgoBoards();
+        updateAlgoTelemetry();
+      }
+
+      function stepSingleAlgoEngine(id, deltaMs) {
+        const eng = algoState.engines[id];
+        if (!eng || eng.status === 'found' || eng.status === 'nopath') return false;
+        eng.status = 'searching';
+        eng.elapsedMs += deltaMs;
+
+        const gr = algoState.goal.r;
+        const gc = algoState.goal.c;
+        const grid = algoState.grid;
+
+        let curr = null;
+        if (id === 'bfs') {
+          while (eng.structure.length > 0) {
+            const candidate = eng.structure.shift();
+            const k = keyOf(candidate[0], candidate[1]);
+            if (!eng.visited.has(k)) { curr = { r: candidate[0], c: candidate[1] }; break; }
+          }
+        } else if (id === 'dfs') {
+          while (eng.structure.length > 0) {
+            const candidate = eng.structure.pop();
+            const k = keyOf(candidate[0], candidate[1]);
+            if (!eng.visited.has(k)) { curr = { r: candidate[0], c: candidate[1] }; break; }
+          }
+        } else if (id === 'dijkstra' || id === 'astar') {
+          while (eng.structure.size > 0) {
+            const candidate = eng.structure.pop();
+            const k = keyOf(candidate.r, candidate.c);
+            if (!eng.visited.has(k)) { curr = candidate; break; }
+          }
+        }
+
+        if (!curr) {
+          eng.status = 'nopath';
+          eng.frontier.clear();
+          return false;
+        }
+
+        const ck = keyOf(curr.r, curr.c);
+        eng.frontier.delete(ck);
+        eng.visited.add(ck);
+
+        if (curr.r === gr && curr.c === gc) {
+          eng.status = 'found';
+          eng.frontier.clear();
+          // Reconstruct path
+          const path = [];
+          let traceKey = ck;
+          let cost = 0;
+          while (traceKey) {
+            const [tr, tc] = traceKey.split(',').map(Number);
+            path.unshift([tr, tc]);
+            if (traceKey !== keyOf(algoState.start.r, algoState.start.c)) {
+              cost += grid[tr][tc] === 2 ? 5 : 1;
+            }
+            traceKey = eng.parent.get(traceKey);
+          }
+          eng.path = path;
+          eng.pathCost = cost;
+          return false;
+        }
+
+        const neighbors = id === 'dfs' ? [...DIRS].reverse() : DIRS;
+        for (const [dr, dc] of neighbors) {
+          const nr = curr.r + dr;
+          const nc = curr.c + dc;
+          if (nr < 0 || nr >= ALGO_ROWS || nc < 0 || nc >= ALGO_COLS) continue;
+          if (grid[nr][nc] === 1) continue;
+          const nk = keyOf(nr, nc);
+          if (eng.visited.has(nk)) continue;
+
+          if (id === 'bfs') {
+            if (!eng.frontier.has(nk)) {
+              eng.frontier.add(nk);
+              eng.parent.set(nk, ck);
+              eng.structure.push([nr, nc]);
+            }
+          } else if (id === 'dfs') {
+            eng.parent.set(nk, ck);
+            eng.frontier.add(nk);
+            eng.structure.push([nr, nc]);
+          } else if (id === 'dijkstra') {
+            const stepCost = grid[nr][nc] === 2 ? 5 : 1;
+            const alt = curr.g + stepCost;
+            const prev = eng.dist.has(nk) ? eng.dist.get(nk) : Infinity;
+            if (alt < prev) {
+              eng.dist.set(nk, alt);
+              eng.parent.set(nk, ck);
+              eng.frontier.add(nk);
+              eng.structure.push({ r: nr, c: nc, g: alt });
+            }
+          } else if (id === 'astar') {
+            const stepCost = grid[nr][nc] === 2 ? 5 : 1;
+            const alt = curr.g + stepCost;
+            const prev = eng.dist.has(nk) ? eng.dist.get(nk) : Infinity;
+            if (alt < prev) {
+              eng.dist.set(nk, alt);
+              eng.parent.set(nk, ck);
+              const h = Math.abs(nr - gr) + Math.abs(nc - gc);
+              const f = alt + h * 1.001;
+              eng.frontier.add(nk);
+              eng.structure.push({ r: nr, c: nc, g: alt, h, f });
+            }
+          }
+        }
+        return true;
+      }
+
+      function stepAlgoTick(deltaMs) {
+        const activeIds = state.algoView === 'compare'
+          ? ['bfs', 'dfs', 'dijkstra', 'astar']
+          : [state.algoView];
+
+        let anyActive = false;
+        for (const id of activeIds) {
+          const eng = algoState.engines[id];
+          if (eng.status === 'idle' || eng.status === 'searching') {
+            stepSingleAlgoEngine(id, deltaMs);
+            if (eng.status === 'searching') anyActive = true;
+          }
+        }
+
+        if (anyActive) {
+          algoState.globalElapsedMs += deltaMs;
+        }
+        renderAlgoBoards();
+        updateAlgoTelemetry();
+
+        const stillGoing = activeIds.some((id) => {
+          const st = algoState.engines[id].status;
+          return st === 'idle' || st === 'searching';
+        });
+        if (!stillGoing) {
+          stopSimulation();
+        }
+      }
+
+      function buildAlgoStageDOM() {
+        const container = document.getElementById('algoStage');
+        container.innerHTML = '';
+        algoState.cellEls = {};
+
+        const ids = state.algoView === 'compare'
+          ? ['bfs', 'dfs', 'dijkstra', 'astar']
+          : [state.algoView];
+
+        container.className = state.algoView === 'compare' ? 'algo-grid-compare' : 'algo-grid-single';
+
+        for (const id of ids) {
+          const meta = ALGO_META[id];
+          const card = document.createElement('div');
+          card.className = 'algo-board-card';
+
+          const header = document.createElement('div');
+          header.className = 'algo-board-header';
+          header.innerHTML = `
+            <div class="algo-title-wrap">
+              <h3 class="algo-name">${meta.name}</h3>
+              <span class="algo-meta">${meta.subtitle}</span>
+            </div>
+            <div class="algo-stats-inline tabular">
+              <span id="boardNodes-${id}">0 nodes</span>
+              <span>·</span>
+              <span id="boardTimer-${id}">0.00 s</span>
+              <span>·</span>
+              <span id="boardStatus-${id}" class="algo-status-text">Ready</span>
+            </div>
+          `;
+
+          const gridWrap = document.createElement('div');
+          gridWrap.className = 'maze-grid-wrap';
+          const gridEl = document.createElement('div');
+          gridEl.className = 'maze-grid';
+          gridEl.style.gridTemplateColumns = `repeat(${ALGO_COLS}, 1fr)`;
+
+          const cells = [];
+          for (let r = 0; r < ALGO_ROWS; r++) {
+            const rowArr = [];
+            for (let c = 0; c < ALGO_COLS; c++) {
+              const cell = document.createElement('div');
+              cell.className = 'cell';
+              cell.dataset.r = String(r);
+              cell.dataset.c = String(c);
+              cell.addEventListener('pointerdown', (e) => onAlgoCellPointerDown(e, r, c));
+              cell.addEventListener('pointerenter', () => onAlgoCellPointerEnter(r, c));
+              gridEl.appendChild(cell);
+              rowArr.push(cell);
+            }
+            cells.push(rowArr);
+          }
+
+          algoState.cellEls[id] = cells;
+          gridWrap.appendChild(gridEl);
+          card.appendChild(header);
+          card.appendChild(gridWrap);
+          container.appendChild(card);
+        }
+
+        renderAlgoBoards();
+      }
+
+      function renderAlgoBoards() {
+        const ids = state.algoView === 'compare'
+          ? ['bfs', 'dfs', 'dijkstra', 'astar']
+          : [state.algoView];
+
+        for (const id of ids) {
+          const cells = algoState.cellEls[id];
+          const eng = algoState.engines[id];
+          if (!cells || !eng) continue;
+
+          const pathSet = new Set(eng.path.map(([r, c]) => keyOf(r, c)));
+
+          for (let r = 0; r < ALGO_ROWS; r++) {
+            for (let c = 0; c < ALGO_COLS; c++) {
+              const el = cells[r][c];
+              const k = keyOf(r, c);
+              const val = algoState.grid[r][c];
+
+              let cls = 'cell';
+              let txt = '';
+              if (r === algoState.start.r && c === algoState.start.c) {
+                cls += ' start';
+                txt = 'S';
+              } else if (r === algoState.goal.r && c === algoState.goal.c) {
+                cls += ' goal';
+                txt = 'G';
+              } else if (val === 1) {
+                cls += ' wall';
+              } else {
+                if (val === 2) cls += ' mud';
+                if (pathSet.has(k)) cls += ' path';
+                else if (eng.frontier.has(k)) cls += ' frontier';
+                else if (eng.visited.has(k)) cls += ' visited';
+              }
+
+              if (el.className !== cls) el.className = cls;
+              if (el.textContent !== txt) el.textContent = txt;
+            }
+          }
+
+          const nodesEl = document.getElementById(`boardNodes-${id}`);
+          const timerEl = document.getElementById(`boardTimer-${id}`);
+          const statusEl = document.getElementById(`boardStatus-${id}`);
+          if (nodesEl) nodesEl.textContent = `${eng.visited.size} nodes`;
+          if (timerEl) timerEl.textContent = formatSeconds(eng.elapsedMs);
+          if (statusEl) {
+            if (eng.status === 'idle') {
+              statusEl.textContent = 'Ready';
+              statusEl.className = 'algo-status-text';
+            } else if (eng.status === 'searching') {
+              statusEl.textContent = 'Searching';
+              statusEl.className = 'algo-status-text searching';
+            } else if (eng.status === 'found') {
+              statusEl.textContent = `Cost ${eng.pathCost}`;
+              statusEl.className = 'algo-status-text found';
+            } else {
+              statusEl.textContent = 'No Path';
+              statusEl.className = 'algo-status-text nopath';
+            }
+          }
+        }
+      }
+
+      function updateAlgoTelemetry() {
+        document.getElementById('algoGlobalTimer').textContent = formatSeconds(algoState.globalElapsedMs);
+
+        const activeIds = state.algoView === 'compare'
+          ? ['bfs', 'dfs', 'dijkstra', 'astar']
+          : [state.algoView];
+
+        let totalNodes = 0;
+        for (const id of activeIds) {
+          totalNodes += algoState.engines[id].visited.size;
+        }
+        document.getElementById('algoTotalNodes').textContent = String(totalNodes);
+
+        const tbody = document.getElementById('algoCompareTbody');
+        tbody.innerHTML = '';
+        for (const id of ['bfs', 'dfs', 'dijkstra', 'astar']) {
+          const eng = algoState.engines[id];
+          const tr = document.createElement('tr');
+          const statusLabel =
+            eng.status === 'idle' ? 'Ready' :
+            eng.status === 'searching' ? 'Active' :
+            eng.status === 'found' ? 'Found' : 'Blocked';
+
+          tr.innerHTML = `
+            <td><strong>${ALGO_META[id].name}</strong></td>
+            <td class="tabular">${eng.visited.size}</td>
+            <td class="tabular">${eng.status === 'found' ? eng.pathCost : '—'}</td>
+            <td class="tabular">${formatSeconds(eng.elapsedMs)}</td>
+            <td class="algo-status-text ${eng.status === 'found' ? 'found' : eng.status === 'nopath' ? 'nopath' : ''}">${statusLabel}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        const insightEl = document.getElementById('algoInsightText');
+        const astar = algoState.engines.astar;
+        const bfs = algoState.engines.bfs;
+        const dfs = algoState.engines.dfs;
+        if (astar.status === 'found' && bfs.status === 'found') {
+          const saved = bfs.visited.size - astar.visited.size;
+          insightEl.textContent = saved > 0
+            ? `A* found an optimal cost-${astar.pathCost} path while expanding ${saved} fewer nodes than BFS.`
+            : `Both A* and BFS found optimal cost-${astar.pathCost} paths.`;
+        } else if (dfs.status === 'found' && astar.status === 'found' && dfs.pathCost > astar.pathCost) {
+          insightEl.textContent = `Notice DFS found a longer path (cost ${dfs.pathCost}) compared to optimal cost ${astar.pathCost}.`;
+        } else {
+          insightEl.textContent = 'Press Play or Step to compare search frontiers, node counts, and path costs live.';
+        }
+      }
+
+      function onAlgoCellPointerDown(e, r, c) {
+        e.preventDefault();
+        state.isPointerDown = true;
+
+        const isStart = (r === algoState.start.r && c === algoState.start.c);
+        const isGoal = (r === algoState.goal.r && c === algoState.goal.c);
+
+        if (state.tool === 'start' || isStart) {
+          state.dragMode = 'start';
+          moveAlgoEndpoint('start', r, c);
+          return;
+        }
+        if (state.tool === 'goal' || isGoal) {
+          state.dragMode = 'goal';
+          moveAlgoEndpoint('goal', r, c);
+          return;
+        }
+
+        if (state.tool === 'mud') {
+          state.dragMode = algoState.grid[r][c] === 2 ? 'mud-remove' : 'mud-add';
+          paintAlgoCell(r, c);
+        } else {
+          state.dragMode = algoState.grid[r][c] === 1 ? 'wall-remove' : 'wall-add';
+          paintAlgoCell(r, c);
+        }
+      }
+
+      function onAlgoCellPointerEnter(r, c) {
+        if (!state.isPointerDown) return;
+        if (state.dragMode === 'start') {
+          moveAlgoEndpoint('start', r, c);
+        } else if (state.dragMode === 'goal') {
+          moveAlgoEndpoint('goal', r, c);
+        } else {
+          paintAlgoCell(r, c);
+        }
+      }
+
+      function moveAlgoEndpoint(which, r, c) {
+        if (which === 'start') {
+          if (r === algoState.goal.r && c === algoState.goal.c) return;
+          algoState.start = { r, c };
+        } else {
+          if (r === algoState.start.r && c === algoState.start.c) return;
+          algoState.goal = { r, c };
+        }
+        algoState.grid[r][c] = 0;
+        resetAlgoEngines();
+      }
+
+      function paintAlgoCell(r, c) {
+        if ((r === algoState.start.r && c === algoState.start.c) ||
+            (r === algoState.goal.r && c === algoState.goal.c)) return;
+        if (state.dragMode === 'wall-add') algoState.grid[r][c] = 1;
+        else if (state.dragMode === 'wall-remove') algoState.grid[r][c] = 0;
+        else if (state.dragMode === 'mud-add') algoState.grid[r][c] = 2;
+        else if (state.dragMode === 'mud-remove') algoState.grid[r][c] = 0;
+        resetAlgoEngines();
+      }
+
+      /* =========================================================
+         SQUAD & BOTTLENECK MODE STATE & ROUTING ENGINE
+         ========================================================= */
+      const SQUAD_ROWS = 15;
+      const SQUAD_COLS = 26;
+
+      const squadState = {
+        grid: [], // 0=open, 1=wall
+        bridgeCells: new Set(), // key strings for narrow bridge tiles (slow single-file crossing)
+        detourCells: new Set(), // visual highlight for longer upper corridor
+        start: { r: 7, c: 2 },
+        goal: { r: 7, c: 23 },
+        waypoints: [
+          { id: 'W1', r: 7, c: 6 },
+          { id: 'W2', r: 7, c: 19 },
+        ],
+        useWaypoints: true,
+        useObstacles: true,
+        showHeatmap: true,
+        squadSize: 8,
+        congestionWeight: 6,
+        agents: [],
+        obstacles: [],
+        tick: 0,
+        elapsedMs: 0,
+        cellEls: [],
+        preset: 'canyon',
+      };
+
+      function buildSquadDOM() {
+        const gridEl = document.getElementById('squadGrid');
+        gridEl.innerHTML = '';
+        gridEl.style.gridTemplateColumns = `repeat(${SQUAD_COLS}, 1fr)`;
+        squadState.cellEls = [];
+
+        for (let r = 0; r < SQUAD_ROWS; r++) {
+          const rowArr = [];
+          for (let c = 0; c < SQUAD_COLS; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.addEventListener('pointerdown', (e) => onSquadCellPointerDown(e, r, c));
+            cell.addEventListener('pointerenter', () => onSquadCellPointerEnter(r, c));
+            gridEl.appendChild(cell);
+            rowArr.push(cell);
+          }
+          squadState.cellEls.push(rowArr);
+        }
+      }
+
+      function applySquadPreset(name) {
+        squadState.preset = name;
+        const g = Array.from({ length: SQUAD_ROWS }, () => Array(SQUAD_COLS).fill(0));
+        squadState.bridgeCells.clear();
+        squadState.detourCells.clear();
+        squadState.start = { r: 7, c: 2 };
+        squadState.goal = { r: 7, c: 23 };
+        squadState.waypoints = [
+          { id: 'W1', r: 7, c: 6 },
+          { id: 'W2', r: 7, c: 19 },
+        ];
+
+        if (name === 'canyon') {
+          // Dividing canyon wall across columns 10..15, leaving:
+          // 1) Narrow 1-tile bridge at row 7 (cols 10..15)
+          // 2) Longer alternative 2-tile-wide corridor at rows 1..2
+          for (let r = 3; r <= 14; r++) {
+            for (let c = 10; c <= 15; c++) {
+              if (r === 7) continue; // narrow bridge
+              g[r][c] = 1;
+            }
+          }
+          // Make the fork entrance clean and distinct
+          g[0][10] = 1; g[0][15] = 1;
+          for (let c = 10; c <= 15; c++) {
+            squadState.bridgeCells.add(keyOf(7, c));
+          }
+          for (let r = 1; r <= 2; r++) {
+            for (let c = 9; c <= 16; c++) {
+              squadState.detourCells.add(keyOf(r, c));
+            }
+          }
+
+          squadState.obstacles = [
+            // Patrolling rover in the upper alternative corridor (switches lanes cleanly)
+            { id: 'O1', path: [[1, 11], [1, 12], [1, 13], [1, 14], [1, 13], [1, 12]], idx: 0, r: 1, c: 11 },
+            // Patrolling sentry near merge on right side (rows 5..9, col 17)
+            { id: 'O2', path: [[5, 17], [6, 17], [7, 17], [8, 17], [9, 17], [8, 17], [7, 17], [6, 17]], idx: 0, r: 5, c: 17 },
+          ];
+        } else if (name === 'dual') {
+          // Twin Bottleneck + Outer Scenic Loop
+          for (let r = 3; r <= 11; r++) {
+            for (let c = 11; c <= 14; c++) {
+              if (r === 7) continue;
+              g[r][c] = 1;
+            }
+          }
+          for (let c = 11; c <= 14; c++) {
+            squadState.bridgeCells.add(keyOf(7, c));
+          }
+          for (let r = 1; r <= 2; r++) {
+            for (let c = 10; c <= 15; c++) squadState.detourCells.add(keyOf(r, c));
+          }
+          for (let r = 12; r <= 13; r++) {
+            for (let c = 10; c <= 15; c++) squadState.detourCells.add(keyOf(r, c));
+          }
+          squadState.obstacles = [
+            { id: 'O1', path: [[2, 11], [2, 12], [2, 13], [2, 14], [2, 13], [2, 12]], idx: 0, r: 2, c: 11 },
+            { id: 'O2', path: [[12, 14], [12, 13], [12, 12], [12, 11], [12, 12], [12, 13]], idx: 0, r: 12, c: 14 },
+          ];
+        } else if (name === 'open') {
+          // Minimal walls with a narrow central gate
+          for (let r = 4; r <= 10; r++) {
+            if (r !== 7) g[r][12] = 1;
+          }
+          squadState.bridgeCells.add(keyOf(7, 12));
+          squadState.bridgeCells.add(keyOf(7, 13));
+          squadState.obstacles = [
+            { id: 'O1', path: [[3, 12], [2, 12], [1, 12], [2, 12]], idx: 0, r: 3, c: 12 },
+            { id: 'O2', path: [[5, 16], [6, 16], [7, 16], [8, 16], [9, 16], [8, 16], [7, 16], [6, 16]], idx: 0, r: 5, c: 16 },
+          ];
+        }
+
+        squadState.grid = g;
+        resetSquadSimulation();
+      }
+
+      function resetSquadSimulation() {
+        stopSimulation();
+        squadState.tick = 0;
+        squadState.elapsedMs = 0;
+
+        // Reset obstacle positions to start of patrol
+        for (const obs of squadState.obstacles) {
+          obs.idx = 0;
+          obs.r = obs.path[0][0];
+          obs.c = obs.path[0][1];
+        }
+
+        // Spawn squad agents in staging area around Start
+        const agents = [];
+        for (let i = 0; i < squadState.squadSize; i++) {
+          agents.push({
+            id: i + 1,
+            r: squadState.start.r,
+            c: squadState.start.c,
+            spawnTick: i * 1, // 1 agent enters staging each tick so they queue cleanly
+            spawned: i === 0,
+            waypointIdx: 0,
+            bridgeHoldTicks: 0, // narrow bridge traversal pacing
+            routeType: 'bridge', // 'bridge' | 'detour' | 'arrived'
+            path: [],
+            arrived: false,
+            arrivalTick: null,
+            arrivalMs: null,
+            etaTicks: 0,
+          });
+        }
+        squadState.agents = agents;
+        recomputeAllAgentPaths();
+        renderSquadScene();
+        updateSquadTelemetry();
+      }
+
+      function isBridgeCell(r, c) {
+        return squadState.bridgeCells.has(keyOf(r, c));
+      }
+
+      function isObstacleAt(r, c) {
+        if (!squadState.useObstacles) return false;
+        return squadState.obstacles.some((o) => o.r === r && o.c === c);
+      }
+
+      function isObstacleNextAt(r, c) {
+        if (!squadState.useObstacles) return false;
+        return squadState.obstacles.some((o) => {
+          const nextIdx = (o.idx + 1) % o.path.length;
+          return o.path[nextIdx][0] === r && o.path[nextIdx][1] === c;
+        });
+      }
+
+      function getAgentTarget(agent) {
+        if (squadState.useWaypoints && squadState.waypoints.length > 0 && agent.waypointIdx < squadState.waypoints.length) {
+          return squadState.waypoints[agent.waypointIdx];
+        }
+        return squadState.goal;
+      }
+
+      // Compute congestion-aware A* path for a specific agent
+      function computeDynamicAgentPath(agent) {
+        const target = getAgentTarget(agent);
+        const startR = agent.r;
+        const startC = agent.c;
+        const goalR = target.r;
+        const goalC = target.c;
+
+        if (startR === goalR && startC === goalC) return { path: [[startR, startC]], cost: 0 };
+
+        // Count active agents ahead in/approaching the bridge bottleneck
+        let bridgeTrafficCount = 0;
+        for (const other of squadState.agents) {
+          if (other.id === agent.id || other.arrived || !other.spawned) continue;
+          const onOrEnteringBridge = isBridgeCell(other.r, other.c) ||
+            (other.routeType === 'bridge' && other.c >= 5 && other.c <= 16 && Math.abs(other.r - 7) <= 2);
+          // Count agents that are ahead of or queued in front of this agent
+          if (onOrEnteringBridge && (other.c > agent.c || (other.c === agent.c && other.id < agent.id))) {
+            bridgeTrafficCount++;
+          }
+        }
+
+        const open = new MinHeap((a, b) => a.f - b.f || a.h - b.h);
+        const sk = keyOf(startR, startC);
+        const dist = new Map([[sk, 0]]);
+        const parent = new Map();
+        const closed = new Set();
+
+        const h0 = Math.abs(startR - goalR) + Math.abs(startC - goalC);
+        open.push({ r: startR, c: startC, g: 0, h: h0, f: h0 });
+
+        while (open.size > 0) {
+          const curr = open.pop();
+          const ck = keyOf(curr.r, curr.c);
+          if (closed.has(ck)) continue;
+          closed.add(ck);
+
+          if (curr.r === goalR && curr.c === goalC) {
+            const path = [];
+            let trace = ck;
+            while (trace) {
+              const [tr, tc] = trace.split(',').map(Number);
+              path.unshift([tr, tc]);
+              trace = parent.get(trace);
+            }
+            return { path, cost: curr.g };
+          }
+
+          for (const [dr, dc] of DIRS) {
+            const nr = curr.r + dr;
+            const nc = curr.c + dc;
+            if (nr < 0 || nr >= SQUAD_ROWS || nc < 0 || nc >= SQUAD_COLS) continue;
+            if (squadState.grid[nr][nc] === 1) continue;
+            const nk = keyOf(nr, nc);
+            if (closed.has(nk)) continue;
+
+            // Base step cost
+            let stepCost = 1;
+
+            // Narrow bridge single-file physical slowdown (2 ticks per bridge tile)
+            if (isBridgeCell(nr, nc)) {
+              stepCost += 1.0;
+              // Add predicted queue delay on bridge entrance if agents are backed up ahead
+              const isBridgeEntrance = !isBridgeCell(curr.r, curr.c);
+              if (isBridgeEntrance && bridgeTrafficCount > 0) {
+                stepCost += bridgeTrafficCount * (squadState.congestionWeight * 0.45);
+              }
+            }
+
+            // Local occupancy penalty so agents spread across multi-lane corridors
+            const occupiedByOther = squadState.agents.some(
+              (o) => o.id !== agent.id && o.spawned && !o.arrived && o.r === nr && o.c === nc
+            );
+            if (occupiedByOther) {
+              stepCost += 2.5;
+            }
+
+            // Moving obstacle avoidance (treat immediate obstacle cell as near-impassable)
+            if (isObstacleAt(nr, nc)) {
+              stepCost += 30;
+            } else if (isObstacleNextAt(nr, nc)) {
+              stepCost += 8;
+            }
+
+            const alt = curr.g + stepCost;
+            const prev = dist.has(nk) ? dist.get(nk) : Infinity;
+            if (alt < prev) {
+              dist.set(nk, alt);
+              parent.set(nk, ck);
+              const h = Math.abs(nr - goalR) + Math.abs(nc - goalC);
+              open.push({ r: nr, c: nc, g: alt, h, f: alt + h * 1.001 });
+            }
+          }
+        }
+
+        return { path: [[startR, startC]], cost: Infinity };
+      }
+
+      function classifyAgentRoute(agent) {
+        if (agent.arrived) {
+          return;
+        }
+        // Check if current planned path or current position uses upper/lower detour vs central bridge
+        const usesDetour = agent.r <= 4 || agent.r >= 10 ||
+          agent.path.some(([pr, pc]) => (pr <= 4 || pr >= 10) && pc >= 8 && pc <= 17);
+        agent.routeType = usesDetour ? 'detour' : 'bridge';
+      }
+
+      function recomputeAllAgentPaths() {
+        for (const agent of squadState.agents) {
+          if (agent.arrived) continue;
+          const res = computeDynamicAgentPath(agent);
+          agent.path = res.path;
+          agent.etaTicks = Math.round(res.cost);
+          classifyAgentRoute(agent);
+        }
+      }
+
+      function stepSquadTick(deltaMs) {
+        squadState.tick += 1;
+        squadState.elapsedMs += deltaMs;
+
+        // 1. Advance moving obstacles cleanly along patrol paths (avoid walls)
+        if (squadState.useObstacles) {
+          for (const obs of squadState.obstacles) {
+            const nextIdx = (obs.idx + 1) % obs.path.length;
+            const [nr, nc] = obs.path[nextIdx];
+            if (squadState.grid[nr][nc] !== 1) {
+              obs.idx = nextIdx;
+              obs.r = nr;
+              obs.c = nc;
+            }
+          }
+        }
+
+        // 2. Spawn staggered agents at Start
+        for (const agent of squadState.agents) {
+          if (!agent.spawned && squadState.tick >= agent.spawnTick) {
+            agent.spawned = true;
+          }
+        }
+
+        // 3. Re-evaluate dynamic congestion routes for active agents
+        recomputeAllAgentPaths();
+
+        // 4. Move agents one step in priority order (leading agents first)
+        const activeAgents = squadState.agents
+          .filter((a) => a.spawned && !a.arrived)
+          .sort((a, b) => a.id - b.id);
+
+        for (const agent of activeAgents) {
+          // If crossing a narrow bridge tile, enforce 1-tick crossing hold (single-file slow bridge)
+          if (isBridgeCell(agent.r, agent.c) && agent.bridgeHoldTicks < 1) {
+            agent.bridgeHoldTicks += 1;
+            continue;
+          }
+
+          if (agent.path.length > 1) {
+            const [nr, nc] = agent.path[1];
+            const isGoalCell = (nr === squadState.goal.r && nc === squadState.goal.c);
+            const isStartCell = (nr === squadState.start.r && nc === squadState.start.c);
+
+            // Check obstacle collision
+            if (isObstacleAt(nr, nc)) {
+              continue; // wait 1 tick or replan next tick
+            }
+
+            // Single-agent-per-cell rule (except Start/Goal staging)
+            const cellOccupied = !isGoalCell && !isStartCell && squadState.agents.some(
+              (o) => o.id !== agent.id && o.spawned && !o.arrived && o.r === nr && o.c === nc
+            );
+
+            if (!cellOccupied) {
+              agent.r = nr;
+              agent.c = nc;
+              agent.bridgeHoldTicks = 0;
+              agent.path.shift();
+
+              // Check waypoint advancement
+              if (squadState.useWaypoints && agent.waypointIdx < squadState.waypoints.length) {
+                const wp = squadState.waypoints[agent.waypointIdx];
+                if (agent.r === wp.r && agent.c === wp.c) {
+                  agent.waypointIdx += 1;
+                  const nextRes = computeDynamicAgentPath(agent);
+                  agent.path = nextRes.path;
+                  classifyAgentRoute(agent);
+                }
+              }
+
+              // Check Goal arrival
+              if (agent.r === squadState.goal.r && agent.c === squadState.goal.c &&
+                  (!squadState.useWaypoints || agent.waypointIdx >= squadState.waypoints.length)) {
+                agent.arrived = true;
+                agent.arrivalTick = squadState.tick;
+                agent.arrivalMs = squadState.elapsedMs;
+              }
+            }
+          }
+        }
+
+        renderSquadScene();
+        updateSquadTelemetry();
+
+        const allDone = squadState.agents.every((a) => a.arrived);
+        if (allDone) {
+          stopSimulation();
+        }
+      }
+
+      function renderSquadScene() {
+        const waypointMap = new Map();
+        if (squadState.useWaypoints) {
+          squadState.waypoints.forEach((wp) => waypointMap.set(keyOf(wp.r, wp.c), wp.id));
+        }
+
+        // Compute cell occupancy counts for heatmap
+        const heatMap = new Map();
+        if (squadState.showHeatmap) {
+          for (const a of squadState.agents) {
+            if (!a.spawned || a.arrived) continue;
+            for (let i = 0; i < Math.min(a.path.length, 8); i++) {
+              const k = keyOf(a.path[i][0], a.path[i][1]);
+              heatMap.set(k, (heatMap.get(k) || 0) + 1);
+            }
+          }
+        }
+
+        for (let r = 0; r < SQUAD_ROWS; r++) {
+          for (let c = 0; c < SQUAD_COLS; c++) {
+            const el = squadState.cellEls[r][c];
+            const k = keyOf(r, c);
+            let cls = 'cell';
+            let txt = '';
+
+            if (r === squadState.start.r && c === squadState.start.c) {
+              cls += ' start';
+              txt = 'S';
+            } else if (r === squadState.goal.r && c === squadState.goal.c) {
+              cls += ' goal';
+              txt = 'G';
+            } else if (squadState.grid[r][c] === 1) {
+              cls += ' wall';
+            } else if (waypointMap.has(k)) {
+              cls += ' waypoint';
+              txt = waypointMap.get(k);
+            } else {
+              if (isBridgeCell(r, c)) cls += ' bridge-zone';
+              else if (squadState.detourCells.has(k)) cls += ' detour-zone';
+
+              if (squadState.showHeatmap) {
+                const h = heatMap.get(k) || 0;
+                if (h >= 5) cls += ' heat-high';
+                else if (h >= 3) cls += ' heat-med';
+                else if (h >= 1) cls += ' heat-low';
+              }
+            }
+
+            if (el.className !== cls) el.className = cls;
+            if (el.textContent !== txt) el.textContent = txt;
+          }
+        }
+
+        // Render planned path vectors into SVG overlay
+        const svg = document.getElementById('squadOverlaySvg');
+        let pathsMarkup = '';
+        for (const a of squadState.agents) {
+          if (!a.spawned || a.arrived || a.path.length < 2) continue;
+          const pts = a.path.map(([pr, pc]) => `${pc * 100 + 50},${pr * 100 + 50}`).join(' ');
+          const stroke = a.routeType === 'detour' ? 'rgba(124, 58, 237, 0.42)' : 'rgba(2, 132, 199, 0.36)';
+          const dash = a.routeType === 'detour' ? '18,12' : 'none';
+          pathsMarkup += `<polyline fill="none" stroke="${stroke}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${dash}" points="${pts}" />`;
+        }
+        svg.innerHTML = pathsMarkup;
+
+        // Render moving obstacles and squad agent tokens via compositor transforms
+        const layer = document.getElementById('squadActorsLayer');
+        const cellW = 100 / SQUAD_COLS;
+        const cellH = 100 / SQUAD_ROWS;
+
+        // Reconcile obstacle DOM nodes
+        if (squadState.useObstacles) {
+          for (const obs of squadState.obstacles) {
+            let el = document.getElementById(`obs-${obs.id}`);
+            if (!el) {
+              el = document.createElement('div');
+              el.id = `obs-${obs.id}`;
+              el.className = 'actor-token';
+              el.style.width = `${cellW}%`;
+              el.style.height = `${cellH}%`;
+              el.innerHTML = `<div class="obstacle-block" title="Moving Obstacle">X</div>`;
+              layer.appendChild(el);
+            }
+            el.style.transform = `translate(${obs.c * 100}%, ${obs.r * 100}%)`;
+            el.classList.remove('hidden');
+          }
+        } else {
+          for (const obs of squadState.obstacles) {
+            const el = document.getElementById(`obs-${obs.id}`);
+            if (el) el.classList.add('hidden');
+          }
+        }
+
+        // Remove stale agent DOM nodes if squad size decreased
+        layer.querySelectorAll('[data-agent-id]').forEach((node) => {
+          const aid = Number(node.getAttribute('data-agent-id'));
+          if (aid > squadState.squadSize) node.remove();
+        });
+
+        for (const a of squadState.agents) {
+          let el = document.getElementById(`agent-${a.id}`);
+          if (!el) {
+            el = document.createElement('div');
+            el.id = `agent-${a.id}`;
+            el.setAttribute('data-agent-id', String(a.id));
+            el.className = 'actor-token';
+            el.style.width = `${cellW}%`;
+            el.style.height = `${cellH}%`;
+            el.innerHTML = `<div class="agent-badge">${a.id}</div>`;
+            layer.appendChild(el);
+          }
+          if (!a.spawned) {
+            el.style.opacity = '0.35';
+          } else {
+            el.style.opacity = a.arrived ? '0.75' : '1';
+          }
+          el.style.transform = `translate(${a.c * 100}%, ${a.r * 100}%)`;
+
+          const badge = el.firstElementChild;
+          const badgeCls = a.arrived
+            ? 'agent-badge route-arrived'
+            : a.routeType === 'detour'
+              ? 'agent-badge route-detour'
+              : 'agent-badge route-bridge';
+          if (badge.className !== badgeCls) badge.className = badgeCls;
+        }
+      }
+
+      function updateSquadTelemetry() {
+        const arrivedCount = squadState.agents.filter((a) => a.arrived).length;
+        const bridgeCount = squadState.agents.filter((a) => a.routeType === 'bridge').length;
+        const detourCount = squadState.agents.filter((a) => a.routeType === 'detour').length;
+        const bridgeQueued = squadState.agents.filter(
+          (a) => a.spawned && !a.arrived && a.routeType === 'bridge' && a.c >= 5 && a.c <= 15
+        ).length;
+
+        document.getElementById('squadArrivedKpi').textContent = `${arrivedCount} / ${squadState.squadSize}`;
+        document.getElementById('squadTimerKpi').textContent = `${formatSeconds(squadState.elapsedMs)} (t=${squadState.tick})`;
+        document.getElementById('squadSplitKpi').textContent = `${bridgeCount} B / ${detourCount} R`;
+        document.getElementById('squadQueueKpi').textContent = `+${Math.round(bridgeQueued * squadState.congestionWeight * 0.45)} ticks`;
+
+        const tbody = document.getElementById('squadRosterTbody');
+        tbody.innerHTML = '';
+        for (const a of squadState.agents) {
+          const tr = document.createElement('tr');
+          const routeLabel = a.routeType === 'detour'
+            ? '<span class="route-label-detour">Detour (R)</span>'
+            : '<span class="route-label-bridge">Bridge (B)</span>';
+          const statusLabel = a.arrived
+            ? '<span class="route-label-arrived">Arrived</span>'
+            : !a.spawned
+              ? 'Staging'
+              : a.routeType === 'detour' ? 'Rerouted' : 'En Route';
+          const etaOrDone = a.arrived
+            ? `t=${a.arrivalTick}`
+            : `~${a.etaTicks} steps`;
+
+          tr.innerHTML = `
+            <td class="tabular"><strong>A${a.id}</strong></td>
+            <td>${routeLabel}</td>
+            <td>${statusLabel}</td>
+            <td class="tabular">${etaOrDone}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        const insightEl = document.getElementById('squadInsightText');
+        const arrivedDetour = squadState.agents.filter((a) => a.arrived && a.routeType === 'detour');
+        const arrivedBridge = squadState.agents.filter((a) => a.arrived && a.routeType === 'bridge');
+        if (arrivedDetour.length > 0 && arrivedBridge.length > 0) {
+          const earliestDetour = Math.min(...arrivedDetour.map((a) => a.arrivalTick));
+          const latestBridge = Math.max(...arrivedBridge.map((a) => a.arrivalTick));
+          if (earliestDetour < latestBridge) {
+            insightEl.textContent = `Rerouted unit arrived at t=${earliestDetour}, overtaking queued bridge traffic (last bridge unit t=${latestBridge}).`;
+          } else {
+            insightEl.textContent = `${detourCount} unit(s) dynamically diverted onto the longer alternative corridor to bypass bridge congestion.`;
+          }
+        } else if (detourCount > 0) {
+          insightEl.textContent = `${detourCount} unit(s) detected bottleneck delay at the bridge and dynamically chose the longer alternative route.`;
+        } else {
+          insightEl.textContent = 'Agents evaluate live bottleneck wait times. Once the narrow bridge backs up, trailing agents divert to the longer route.';
+        }
+      }
+
+      function onSquadCellPointerDown(e, r, c) {
+        e.preventDefault();
+        state.isPointerDown = true;
+
+        const isStart = (r === squadState.start.r && c === squadState.start.c);
+        const isGoal = (r === squadState.goal.r && c === squadState.goal.c);
+
+        if (state.tool === 'start' || isStart) {
+          state.dragMode = 'start';
+          moveSquadEndpoint('start', r, c);
+          return;
+        }
+        if (state.tool === 'goal' || isGoal) {
+          state.dragMode = 'goal';
+          moveSquadEndpoint('goal', r, c);
+          return;
+        }
+        if (state.tool === 'waypoint') {
+          toggleSquadWaypoint(r, c);
+          state.isPointerDown = false;
+          return;
+        }
+
+        state.dragMode = squadState.grid[r][c] === 1 ? 'wall-remove' : 'wall-add';
+        paintSquadCell(r, c);
+      }
+
+      function onSquadCellPointerEnter(r, c) {
+        if (!state.isPointerDown) return;
+        if (state.dragMode === 'start') moveSquadEndpoint('start', r, c);
+        else if (state.dragMode === 'goal') moveSquadEndpoint('goal', r, c);
+        else paintSquadCell(r, c);
+      }
+
+      function moveSquadEndpoint(which, r, c) {
+        if (which === 'start') {
+          if (r === squadState.goal.r && c === squadState.goal.c) return;
+          squadState.start = { r, c };
+          if (!state.isRunning) {
+            resetSquadSimulation();
+            return;
+          }
+        } else {
+          if (r === squadState.start.r && c === squadState.start.c) return;
+          squadState.goal = { r, c };
+        }
+        squadState.grid[r][c] = 0;
+        recomputeAllAgentPaths();
+        renderSquadScene();
+        updateSquadTelemetry();
+      }
+
+      function toggleSquadWaypoint(r, c) {
+        if ((r === squadState.start.r && c === squadState.start.c) ||
+            (r === squadState.goal.r && c === squadState.goal.c) ||
+            squadState.grid[r][c] === 1) return;
+
+        const existingIdx = squadState.waypoints.findIndex((w) => w.r === r && w.c === c);
+        if (existingIdx !== -1) {
+          squadState.waypoints.splice(existingIdx, 1);
+        } else {
+          squadState.waypoints.push({ id: `W${squadState.waypoints.length + 1}`, r, c });
+        }
+        squadState.waypoints.forEach((w, idx) => { w.id = `W${idx + 1}`; });
+        squadState.agents.forEach((a) => {
+          if (a.waypointIdx > squadState.waypoints.length) a.waypointIdx = squadState.waypoints.length;
+        });
+        recomputeAllAgentPaths();
+        renderSquadScene();
+      }
+
+      function paintSquadCell(r, c) {
+        if ((r === squadState.start.r && c === squadState.start.c) ||
+            (r === squadState.goal.r && c === squadState.goal.c)) return;
+        if (squadState.waypoints.some((w) => w.r === r && w.c === c)) return;
+
+        if (state.dragMode === 'wall-add') squadState.grid[r][c] = 1;
+        else if (state.dragMode === 'wall-remove') squadState.grid[r][c] = 0;
+
+        recomputeAllAgentPaths();
+        renderSquadScene();
+      }
+
+      /* =========================================================
+         PLAYBACK LOOP & MODE SWITCHING
+         ========================================================= */
+      function startSimulation() {
+        if (state.isRunning) return;
+
+        if (state.mode === 'algo') {
+          const activeIds = state.algoView === 'compare'
+            ? ['bfs', 'dfs', 'dijkstra', 'astar']
+            : [state.algoView];
+          const allDone = activeIds.every((id) => {
+            const st = algoState.engines[id].status;
+            return st === 'found' || st === 'nopath';
+          });
+          if (allDone) resetAlgoEngines();
+        } else {
+          const allArrived = squadState.agents.every((a) => a.arrived);
+          if (allArrived) resetSquadSimulation();
+        }
+
+        state.isRunning = true;
+        updatePlaybackButtons();
+        scheduleNextTick();
+      }
+
+      function scheduleNextTick() {
+        if (!state.isRunning) return;
+        state.timerHandle = window.setTimeout(() => {
+          if (!state.isRunning) return;
+          if (state.mode === 'algo') {
+            stepAlgoTick(state.stepDelayMs);
+          } else {
+            stepSquadTick(state.stepDelayMs);
+          }
+          if (state.isRunning) scheduleNextTick();
+        }, state.stepDelayMs);
+      }
+
+      function stopSimulation() {
+        state.isRunning = false;
+        if (state.timerHandle !== null) {
+          clearTimeout(state.timerHandle);
+          state.timerHandle = null;
+        }
+        updatePlaybackButtons();
+      }
+
+      function updatePlaybackButtons() {
+        const playBtn = document.getElementById('playPauseBtn');
+        const topRunBtn = document.getElementById('topRunBtn');
+        const stepBtn = document.getElementById('stepBtn');
+
+        if (state.isRunning) {
+          playBtn.textContent = 'Pause';
+          topRunBtn.textContent = 'Pause Simulation';
+          topRunBtn.classList.add('running');
+          stepBtn.disabled = true;
+        } else {
+          playBtn.textContent = 'Play';
+          topRunBtn.textContent = 'Run Simulation';
+          topRunBtn.classList.remove('running');
+          stepBtn.disabled = false;
+        }
+      }
+
+      function setMode(mode) {
+        stopSimulation();
+        state.mode = mode;
+
+        document.getElementById('modeAlgoBtn').classList.toggle('active', mode === 'algo');
+        document.getElementById('modeAlgoBtn').setAttribute('aria-selected', String(mode === 'algo'));
+        document.getElementById('modeSquadBtn').classList.toggle('active', mode === 'squad');
+        document.getElementById('modeSquadBtn').setAttribute('aria-selected', String(mode === 'squad'));
+
+        document.getElementById('navAlgo').classList.toggle('active', mode === 'algo');
+        document.getElementById('navSquad').classList.toggle('active', mode === 'squad');
+
+        document.getElementById('algoSubbar').classList.toggle('hidden', mode !== 'algo');
+        document.getElementById('squadSubbar').classList.toggle('hidden', mode !== 'squad');
+
+        document.getElementById('algoStage').classList.toggle('hidden', mode !== 'algo');
+        document.getElementById('squadStage').classList.toggle('hidden', mode !== 'squad');
+
+        document.getElementById('algoTelemetryCard').classList.toggle('hidden', mode !== 'algo');
+        document.getElementById('squadTelemetryCard').classList.toggle('hidden', mode !== 'squad');
+
+        document.getElementById('toolMudBtn').classList.toggle('hidden', mode !== 'algo');
+        document.getElementById('toolWaypointBtn').classList.toggle('hidden', mode !== 'squad');
+
+        if (state.tool === 'mud' && mode === 'squad') setTool('wall');
+        if (state.tool === 'waypoint' && mode === 'algo') setTool('wall');
+
+        populatePresetSelect();
+        renderLegend();
+
+        if (mode === 'algo') {
+          renderAlgoBoards();
+          updateAlgoTelemetry();
+        } else {
+          renderSquadScene();
+          updateSquadTelemetry();
+        }
+      }
+
+      function setTool(tool) {
+        state.tool = tool;
+        document.getElementById('toolWallBtn').classList.toggle('active', tool === 'wall');
+        document.getElementById('toolMudBtn').classList.toggle('active', tool === 'mud');
+        document.getElementById('toolStartBtn').classList.toggle('active', tool === 'start');
+        document.getElementById('toolGoalBtn').classList.toggle('active', tool === 'goal');
+        document.getElementById('toolWaypointBtn').classList.toggle('active', tool === 'waypoint');
+      }
+
+      function populatePresetSelect() {
+        const sel = document.getElementById('presetSelect');
+        sel.innerHTML = '';
+        if (state.mode === 'algo') {
+          const opts = [
+            ['classic', 'Preset: Concave Trap'],
+            ['weighted', 'Preset: Mud Swamp (5×)'],
+            ['spiral', 'Preset: Spiral Maze'],
+            ['random', 'Preset: Random Obstacles'],
+          ];
+          opts.forEach(([v, label]) => {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = label;
+            if (algoState.preset === v) o.selected = true;
+            sel.appendChild(o);
+          });
+        } else {
+          const opts = [
+            ['canyon', 'Preset: Narrow Bridge Canyon'],
+            ['dual', 'Preset: Twin Detour Routes'],
+            ['open', 'Preset: Central Choke Gate'],
+          ];
+          opts.forEach(([v, label]) => {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = label;
+            if (squadState.preset === v) o.selected = true;
+            sel.appendChild(o);
+          });
+        }
+      }
+
+      function renderLegend() {
+        const grid = document.getElementById('legendGrid');
+        const items = state.mode === 'algo' ? [
+          ['S', 'var(--start-color)', '#FFFFFF', 'Start Node (S)'],
+          ['G', 'var(--goal-color)', '#FFFFFF', 'Goal Node (G)'],
+          ['', 'var(--wall-color)', '#FFFFFF', 'Wall Barrier'],
+          ['5', 'var(--mud-bg)', 'var(--mud-color)', 'Mud (5× Cost)'],
+          ['', 'var(--frontier-bg)', '#FFFFFF', 'Active Frontier'],
+          ['', 'var(--visited-bg)', '#0F172A', 'Visited Node'],
+          ['', 'var(--path-bg)', '#FFFFFF', 'Final Path'],
+        ] : [
+          ['S', 'var(--start-color)', '#FFFFFF', 'Start Staging (S)'],
+          ['G', 'var(--goal-color)', '#FFFFFF', 'Goal Zone (G)'],
+          ['W', 'var(--waypoint-bg)', 'var(--waypoint-color)', 'Waypoint (W1/W2)'],
+          ['', 'var(--bridge-bg)', '#854D0E', 'Narrow Bridge'],
+          ['B', 'var(--bridge-agent)', '#FFFFFF', 'Bridge Unit'],
+          ['R', 'var(--detour-agent)', '#FFFFFF', 'Rerouted Detour'],
+          ['X', '#B91C1C', '#FFFFFF', 'Moving Obstacle'],
+          ['', 'var(--wall-color)', '#FFFFFF', 'Wall Barrier'],
+        ];
+
+        grid.innerHTML = items.map(([glyph, bg, fg, label]) => `
+          <div class="legend-item">
+            <span class="legend-box" style="background: ${bg}; color: ${fg};">${glyph}</span>
+            <span>${label}</span>
+          </div>
+        `).join('');
+      }
+
+      /* =========================================================
+         EVENT LISTENERS & INITIALIZATION
+         ========================================================= */
+      window.addEventListener('pointerup', () => {
+        state.isPointerDown = false;
+        state.dragMode = null;
+      });
+
+      document.getElementById('modeAlgoBtn').addEventListener('click', () => setMode('algo'));
+      document.getElementById('modeSquadBtn').addEventListener('click', () => setMode('squad'));
+      document.getElementById('navAlgo').addEventListener('click', () => setMode('algo'));
+      document.getElementById('navSquad').addEventListener('click', () => setMode('squad'));
+
+      document.getElementById('navClearWalls').addEventListener('click', () => {
+        if (state.mode === 'algo') {
+          algoState.grid = createEmptyAlgoGrid();
+          resetAlgoEngines();
+        } else {
+          squadState.grid = Array.from({ length: SQUAD_ROWS }, () => Array(SQUAD_COLS).fill(0));
+          squadState.bridgeCells.clear();
+          squadState.detourCells.clear();
+          resetSquadSimulation();
+        }
+      });
+
+      document.getElementById('navGuide').addEventListener('click', () => {
+        document.getElementById('fieldGuideSection').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      document.getElementById('toolWallBtn').addEventListener('click', () => setTool('wall'));
+      document.getElementById('toolMudBtn').addEventListener('click', () => setTool('mud'));
+      document.getElementById('toolStartBtn').addEventListener('click', () => setTool('start'));
+      document.getElementById('toolGoalBtn').addEventListener('click', () => setTool('goal'));
+      document.getElementById('toolWaypointBtn').addEventListener('click', () => setTool('waypoint'));
+
+      document.querySelectorAll('[data-algoview]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopSimulation();
+          state.algoView = btn.getAttribute('data-algoview');
+          document.querySelectorAll('[data-algoview]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          buildAlgoStageDOM();
+          updateAlgoTelemetry();
+        });
+      });
+
+      document.getElementById('presetSelect').addEventListener('change', (e) => {
+        if (state.mode === 'algo') applyAlgoPreset(e.target.value);
+        else applySquadPreset(e.target.value);
+      });
+
+      document.getElementById('clearRunBtn').addEventListener('click', () => {
+        if (state.mode === 'algo') resetAlgoEngines();
+        else resetSquadSimulation();
+      });
+
+      document.getElementById('clearMapBtn').addEventListener('click', () => {
+        if (state.mode === 'algo') {
+          algoState.grid = createEmptyAlgoGrid();
+          resetAlgoEngines();
+        } else {
+          squadState.grid = Array.from({ length: SQUAD_ROWS }, () => Array(SQUAD_COLS).fill(0));
+          squadState.bridgeCells.clear();
+          squadState.detourCells.clear();
+          resetSquadSimulation();
+        }
+      });
+
+      document.getElementById('playPauseBtn').addEventListener('click', () => {
+        if (state.isRunning) stopSimulation();
+        else startSimulation();
+      });
+
+      document.getElementById('topRunBtn').addEventListener('click', () => {
+        if (state.isRunning) stopSimulation();
+        else startSimulation();
+      });
+
+      document.getElementById('stepBtn').addEventListener('click', () => {
+        if (state.isRunning) return;
+        if (state.mode === 'algo') stepAlgoTick(state.stepDelayMs);
+        else stepSquadTick(state.stepDelayMs);
+      });
+
+      document.getElementById('resetRunBtn').addEventListener('click', () => {
+        if (state.mode === 'algo') resetAlgoEngines();
+        else resetSquadSimulation();
+      });
+
+      document.getElementById('speedSlider').addEventListener('input', (e) => {
+        state.stepDelayMs = Number(e.target.value);
+        document.getElementById('speedValueLabel').textContent = `${state.stepDelayMs} ms/step`;
+      });
+
+      document.getElementById('squadSizeSlider').addEventListener('input', (e) => {
+        squadState.squadSize = Number(e.target.value);
+        document.getElementById('squadSizeLabel').textContent = `${squadState.squadSize} agents`;
+        resetSquadSimulation();
+      });
+
+      document.getElementById('congestionSlider').addEventListener('input', (e) => {
+        squadState.congestionWeight = Number(e.target.value);
+        document.getElementById('congestionWeightLabel').textContent = `${squadState.congestionWeight}× queue`;
+        recomputeAllAgentPaths();
+        renderSquadScene();
+        updateSquadTelemetry();
+      });
+
+      document.getElementById('toggleObstacles').addEventListener('change', (e) => {
+        squadState.useObstacles = e.target.checked;
+        recomputeAllAgentPaths();
+        renderSquadScene();
+        updateSquadTelemetry();
+      });
+
+      document.getElementById('toggleWaypoints').addEventListener('change', (e) => {
+        squadState.useWaypoints = e.target.checked;
+        recomputeAllAgentPaths();
+        renderSquadScene();
+        updateSquadTelemetry();
+      });
+
+      document.getElementById('toggleHeatmap').addEventListener('change', (e) => {
+        squadState.showHeatmap = e.target.checked;
+        renderSquadScene();
+      });
+
+      // Boot application
+      buildSquadDOM();
+      applyAlgoPreset('classic');
+      applySquadPreset('canyon');
+      buildAlgoStageDOM();
+      setMode('algo');
+    })();
+  </script>
+</body>
+</html>
