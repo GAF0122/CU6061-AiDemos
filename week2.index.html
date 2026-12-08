@@ -1,0 +1,2505 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grid Sentinel Lab — FSM vs. Behaviour Tree Simulator</title>
+  <meta name="description" content="Interactive 2D grid game and AI architecture simulator comparing Finite State Machines and Behaviour Trees." />
+  <meta property="og:title" content="Grid Sentinel Lab — FSM vs. Behaviour Tree Simulator" />
+  <meta property="og:description" content="Interactive 2D grid game comparing Finite State Machine and Behaviour Tree enemy agents." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #0B1120;
+      --bg-surface: #111827;
+      --bg-panel: #172033;
+      --bg-elevated: #1E293B;
+      --border-hairline: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.30);
+      --text-primary: #F1F5F9;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --accent-azure: #38BDF8;
+      --accent-emerald: #10B981;
+      --accent-amber: #F59E0B;
+      --accent-rose: #EF4444;
+      --accent-violet: #A78BFA;
+      --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.5;
+      letter-spacing: 0.01em;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent-azure);
+      outline-offset: 2px;
+    }
+
+    .tabular {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Header — Strict 3-zone contract */
+    .site-header {
+      border-bottom: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+    }
+
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .brand-mark {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .top-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .top-nav a {
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding: 4px 0;
+      transition: color 150ms ease;
+    }
+
+    .top-nav a:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+      text-underline-offset: 6px;
+    }
+
+    .header-cta {
+      flex-shrink: 0;
+      background-color: var(--accent-azure);
+      color: #082F49;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease;
+    }
+
+    .header-cta:hover {
+      opacity: 0.92;
+    }
+
+    .header-cta:active {
+      transform: scale(0.98);
+    }
+
+    /* Main Container */
+    .workspace {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+
+    /* Hero / Intro Row */
+    .workspace-intro {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .intro-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+      font-weight: 700;
+      margin: 0 0 4px;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+
+    .intro-subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
+      max-width: 68ch;
+    }
+
+    /* Mode Segmented Toggle & Simulation Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      margin-bottom: 20px;
+    }
+
+    .segmented-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      min-height: 36px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--bg-elevated);
+      color: var(--accent-azure);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .sim-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-panel);
+      color: var(--text-secondary);
+      padding: 8px 14px;
+      min-height: 36px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .ctrl-btn.active {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--accent-azure);
+      background-color: rgba(56, 189, 248, 0.1);
+    }
+
+    /* Two-Zone Sandbox Grid */
+    .sandbox-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Left Zone: Game Stage */
+    .stage-panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+
+    .hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 13px;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-secondary);
+    }
+
+    .hud-sep {
+      color: var(--border-strong);
+      user-select: none;
+    }
+
+    .hud-val {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .hud-val.coins { color: var(--accent-amber); }
+    .hud-val.cloaked { color: var(--accent-emerald); }
+    .hud-val.alert { color: var(--accent-rose); }
+    .hud-val.active-node { color: var(--accent-azure); }
+
+    /* BT Extra Meters Row */
+    .bt-meters {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .bt-meters.dimmed {
+      opacity: 0.45;
+    }
+
+    .meter-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .meter-head strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .meter-track {
+      height: 6px;
+      background-color: var(--bg-elevated);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 160ms ease, background-color 160ms ease;
+    }
+
+    .fill-health { background-color: var(--accent-rose); }
+    .fill-stamina { background-color: var(--accent-amber); }
+    .fill-ammo { background-color: var(--accent-azure); }
+    .fill-stealth { background-color: var(--accent-emerald); }
+
+    /* Canvas Container */
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 12;
+      background-color: #070C17;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Overlay for Start / Victory / Game Over */
+    .arena-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 17, 32, 0.86);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 180ms ease;
+    }
+
+    .arena-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay-card {
+      max-width: 440px;
+      width: 100%;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      text-align: center;
+    }
+
+    .overlay-kicker {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-azure);
+      margin-bottom: 6px;
+    }
+
+    .overlay-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      color: var(--text-primary);
+    }
+
+    .overlay-desc {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .overlay-stats {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin-bottom: 20px;
+      padding: 10px 12px;
+      background-color: var(--bg-canvas);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .overlay-stats strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    .primary-btn {
+      background-color: var(--accent-azure);
+      color: #082F49;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 10px 22px;
+      min-height: 42px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease;
+    }
+
+    .primary-btn:hover { opacity: 0.92; }
+    .primary-btn:active { transform: scale(0.98); }
+
+    /* Controls Footer below Canvas */
+    .arena-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .action-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .emp-btn {
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background-color: rgba(245, 158, 11, 0.12);
+      color: #FCD34D;
+      padding: 7px 14px;
+      min-height: 36px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .emp-btn:hover:not(:disabled) {
+      background-color: rgba(245, 158, 11, 0.22);
+    }
+
+    .emp-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .dpad-controls {
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dpad-btn {
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-panel);
+      color: var(--text-primary);
+      border-radius: var(--radius-md);
+      font-size: 16px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Right Zone: AI Architecture Inspector */
+    .inspector-panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--text-primary);
+    }
+
+    .section-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* Active State / Node Banner */
+    .active-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .active-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .active-value {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent-azure);
+    }
+
+    .active-reason {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: right;
+      max-width: 220px;
+    }
+
+    /* FSM Transition Table */
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    table.fsm-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      text-align: left;
+    }
+
+    table.fsm-table th {
+      background-color: var(--bg-canvas);
+      color: var(--text-muted);
+      font-weight: 600;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-hairline);
+      white-space: nowrap;
+    }
+
+    table.fsm-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      vertical-align: top;
+    }
+
+    table.fsm-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.fsm-table tr.is-active-row {
+      background-color: rgba(56, 189, 248, 0.12);
+    }
+
+    table.fsm-table tr.is-active-row td:first-child {
+      color: var(--accent-azure);
+      font-weight: 700;
+    }
+
+    table.fsm-table tr.is-triggered-row {
+      background-color: rgba(245, 158, 11, 0.16);
+    }
+
+    .state-code {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    /* P.E.A.S. Summary Grid */
+    .peas-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .peas-cell {
+      padding: 10px 12px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .peas-term {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .peas-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    /* Behaviour Tree Live Visualizer */
+    .bt-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .bt-tree {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+
+    .bt-node {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 12.5px;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .bt-node-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .bt-glyph {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      width: 22px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .bt-name {
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bt-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .bt-node.status-SUCCESS {
+      background-color: rgba(16, 185, 129, 0.10);
+      border-color: rgba(16, 185, 129, 0.25);
+    }
+    .bt-node.status-SUCCESS .bt-status { color: var(--accent-emerald); }
+    .bt-node.status-SUCCESS .bt-name { color: var(--text-primary); }
+
+    .bt-node.status-FAILURE {
+      background-color: rgba(239, 68, 68, 0.08);
+    }
+    .bt-node.status-FAILURE .bt-status { color: var(--accent-rose); }
+
+    .bt-node.status-RUNNING {
+      background-color: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.40);
+    }
+    .bt-node.status-RUNNING .bt-status { color: var(--accent-azure); }
+    .bt-node.status-RUNNING .bt-name { color: var(--text-primary); font-weight: 600; }
+
+    .bt-node.status-IDLE .bt-status { color: #64748B; }
+    .bt-node.status-IDLE .bt-name { color: #64748B; }
+
+    /* Comparison Section */
+    .comparison-section {
+      margin-top: 24px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .comparison-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-top: 14px;
+    }
+
+    .comp-column {
+      padding: 16px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .comp-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 10px;
+      color: var(--text-primary);
+    }
+
+    .comp-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .comp-list li strong {
+      color: var(--text-primary);
+    }
+
+    .hidden-panel {
+      display: none;
+    }
+
+    @media (max-width: 1060px) {
+      .sandbox-grid {
+        grid-template-columns: 1fr;
+      }
+      .bt-meters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .comparison-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .top-nav {
+        display: none;
+      }
+      .header-inner {
+        padding: 12px 16px;
+      }
+      .workspace {
+        padding: 14px 16px 28px;
+      }
+      .peas-grid {
+        grid-template-columns: 1fr;
+      }
+      .dpad-controls {
+        display: inline-flex;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#arena" class="brand-mark">Grid Sentinel Lab</a>
+      <nav class="top-nav" aria-label="Primary sections">
+        <a href="#arena">Arena</a>
+        <a href="#inspector">AI Inspector</a>
+        <a href="#peas-section">P.E.A.S. Model</a>
+        <a href="#comparison">FSM vs. BT</a>
+      </nav>
+      <button type="button" id="headerRestartBtn" class="header-cta">Restart Run</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="workspace-intro">
+      <div>
+        <h1 class="intro-title">2D Tactical Grid: Finite State Machine vs. Behaviour Tree</h1>
+        <p class="intro-subtitle">Collect all 12 coins with Arrow keys or WASD while evading the autonomous sentinel. Switch AI architectures live to inspect state transitions, P.E.A.S. properties, and hierarchical tree ticks.</p>
+      </div>
+    </section>
+
+    <div class="toolbar" role="toolbar" aria-label="Simulation controls">
+      <div class="segmented-group" role="group" aria-label="Enemy AI Mode">
+        <button type="button" id="modeFsmBtn" class="seg-btn" aria-pressed="true">Finite State Machine</button>
+        <button type="button" id="modeBtBtn" class="seg-btn" aria-pressed="false">Behaviour Tree</button>
+      </div>
+
+      <div class="sim-controls">
+        <button type="button" id="pauseBtn" class="ctrl-btn">Pause</button>
+        <button type="button" id="stepBtn" class="ctrl-btn" disabled>Step Tick</button>
+        <button type="button" id="speedBtn" class="ctrl-btn">Speed: 1x</button>
+        <button type="button" id="soundBtn" class="ctrl-btn active">Sound: On</button>
+      </div>
+    </div>
+
+    <div class="sandbox-grid">
+      <!-- Left Zone: Interactive 2D Grid Arena -->
+      <section id="arena" class="stage-panel" aria-label="2D Game Arena">
+        <div class="hud-bar">
+          <div class="hud-group">
+            <span>Coins: <strong id="hudCoins" class="hud-val coins tabular">0 / 12</strong></span>
+            <span class="hud-sep" aria-hidden="true">·</span>
+            <span>Score: <strong id="hudScore" class="hud-val tabular">0</strong></span>
+            <span class="hud-sep" aria-hidden="true">·</span>
+            <span>Player: <strong id="hudCloak" class="hud-val">Visible</strong></span>
+          </div>
+          <div class="hud-group">
+            <span>AI: <strong id="hudMode" class="hud-val">FSM</strong></span>
+            <span class="hud-sep" aria-hidden="true">·</span>
+            <span>Active: <strong id="hudActive" class="hud-val active-node">PATROL</strong></span>
+          </div>
+        </div>
+
+        <div id="btMeters" class="bt-meters dimmed" aria-label="Behaviour Tree Agent Variables">
+          <div class="meter-item">
+            <div class="meter-head"><span>Enemy Health</span><strong id="valHealth">100</strong></div>
+            <div class="meter-track"><div id="barHealth" class="meter-fill fill-health" style="width:100%"></div></div>
+          </div>
+          <div class="meter-item">
+            <div class="meter-head"><span>Enemy Stamina</span><strong id="valStamina">100</strong></div>
+            <div class="meter-track"><div id="barStamina" class="meter-fill fill-stamina" style="width:100%"></div></div>
+          </div>
+          <div class="meter-item">
+            <div class="meter-head"><span>Enemy Ammo</span><strong id="valAmmo">5 / 5</strong></div>
+            <div class="meter-track"><div id="barAmmo" class="meter-fill fill-ammo" style="width:100%"></div></div>
+          </div>
+          <div class="meter-item">
+            <div class="meter-head"><span>Stealth Cloak</span><strong id="valStealth">Ready</strong></div>
+            <div class="meter-track"><div id="barStealth" class="meter-fill fill-stealth" style="width:0%"></div></div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="gameCanvas" width="800" height="600" aria-label="16 by 12 tactical grid arena"></canvas>
+
+          <div id="arenaOverlay" class="arena-overlay">
+            <div class="overlay-card">
+              <div id="overlayKicker" class="overlay-kicker">Ready to Deploy</div>
+              <h2 id="overlayTitle" class="overlay-title">Collect All 12 Coins</h2>
+              <p id="overlayDesc" class="overlay-desc">
+                Move with <strong>WASD</strong> or <strong>Arrow Keys</strong>. Avoid the sentinel agent. In Behaviour Tree mode, pick up the green <strong>Stealth Cloak</strong> to break line of sight, or press <strong>Space</strong> to emit an EMP shock and trigger the enemy's retreat branch.
+              </p>
+              <div id="overlayStats" class="overlay-stats hidden-panel">
+                <span>Coins: <strong id="endCoins">0/12</strong></span>
+                <span>Score: <strong id="endScore">0</strong></span>
+                <span>Ticks: <strong id="endTicks">0</strong></span>
+              </div>
+              <button type="button" id="overlayStartBtn" class="primary-btn">Start Simulation</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="arena-footer">
+          <div class="legend-row">
+            <span class="legend-item"><span class="swatch" style="background:#38BDF8"></span>Player</span>
+            <span class="legend-item"><span class="swatch" style="background:#EF4444"></span>Sentinel</span>
+            <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>Coin</span>
+            <span class="legend-item"><span class="swatch" style="background:#10B981"></span>Stealth Cloak</span>
+            <span class="legend-item"><span class="swatch" style="background:#A78BFA"></span>Shock Trap / Repair</span>
+          </div>
+
+          <div class="action-cluster">
+            <div class="dpad-controls" aria-label="Touch directional pad">
+              <button type="button" class="dpad-btn" data-dir="left" aria-label="Move left">&#8592;</button>
+              <button type="button" class="dpad-btn" data-dir="up" aria-label="Move up">&#8593;</button>
+              <button type="button" class="dpad-btn" data-dir="down" aria-label="Move down">&#8595;</button>
+              <button type="button" class="dpad-btn" data-dir="right" aria-label="Move right">&#8594;</button>
+            </div>
+            <button type="button" id="empBtn" class="emp-btn" title="Press Space to shock nearby sentinel">EMP Pulse (Space)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Zone: Live AI Inspector -->
+      <aside id="inspector" class="inspector-panel" aria-label="AI Decision Inspector">
+        <div class="section-head">
+          <h2 id="inspectorTitle" class="section-title">Finite State Machine Inspector</h2>
+          <span id="tickCounter" class="section-meta tabular">Tick 0</span>
+        </div>
+
+        <div class="active-banner">
+          <div>
+            <div id="activeBannerLabel" class="active-label">Current FSM State</div>
+            <div id="activeBannerValue" class="active-value">PATROL</div>
+          </div>
+          <div id="activeBannerReason" class="active-reason">Following patrol waypoints via BFS shortest path.</div>
+        </div>
+
+        <!-- FSM View -->
+        <div id="fsmInspector">
+          <div class="section-head" style="margin-bottom:10px;">
+            <h3 class="section-title" style="font-size:14px;">State Transition Table</h3>
+            <span class="section-meta">Deadlock-free complete graph</span>
+          </div>
+          <div class="table-scroll">
+            <table class="fsm-table" aria-label="Finite State Machine Transition Table">
+              <thead>
+                <tr>
+                  <th>State</th>
+                  <th>Trigger Condition</th>
+                  <th>Next</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="fsmTableBody">
+                <tr data-state="PATROL" data-rule="patrol-loop">
+                  <td class="state-code">PATROL</td>
+                  <td>No player in sight</td>
+                  <td class="state-code">PATROL</td>
+                  <td>Advance to next waypoint</td>
+                </tr>
+                <tr data-state="PATROL" data-rule="patrol-to-chase">
+                  <td class="state-code">PATROL</td>
+                  <td>LOS clear &amp; Dist &le; 6</td>
+                  <td class="state-code">CHASE</td>
+                  <td>Lock target &amp; pursue</td>
+                </tr>
+                <tr data-state="CHASE" data-rule="chase-step">
+                  <td class="state-code">CHASE</td>
+                  <td>Visible &amp; Dist &gt; 1</td>
+                  <td class="state-code">CHASE</td>
+                  <td>BFS step toward player</td>
+                </tr>
+                <tr data-state="CHASE" data-rule="chase-to-attack">
+                  <td class="state-code">CHASE</td>
+                  <td>Visible &amp; Dist &le; 1</td>
+                  <td class="state-code">ATTACK</td>
+                  <td>Strike player &rarr; Game Over</td>
+                </tr>
+                <tr data-state="CHASE" data-rule="chase-to-patrol">
+                  <td class="state-code">CHASE</td>
+                  <td>Lost sight / Cloaked (&gt;2 ticks)</td>
+                  <td class="state-code">PATROL</td>
+                  <td>Disengage &amp; resume route</td>
+                </tr>
+                <tr data-state="ATTACK" data-rule="attack-reset">
+                  <td class="state-code">ATTACK</td>
+                  <td>Restart triggered</td>
+                  <td class="state-code">PATROL</td>
+                  <td>Reset run (no deadlock)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="peas-section" style="margin-top:16px;">
+            <div class="section-head" style="margin-bottom:10px;">
+              <h3 class="section-title" style="font-size:14px;">P.E.A.S. Agent Specification</h3>
+              <span class="section-meta">Rational agent frame</span>
+            </div>
+            <div class="peas-grid">
+              <div class="peas-cell">
+                <div class="peas-term">Performance Measure</div>
+                <p class="peas-desc">Intercept player quickly, deny coin collection, zero stuck ticks or state deadlocks.</p>
+              </div>
+              <div class="peas-cell">
+                <div class="peas-term">Environment</div>
+                <p class="peas-desc">Discrete 16&times;12 walled grid, waypoints, coins, cloak pickup, single moving player.</p>
+              </div>
+              <div class="peas-cell">
+                <div class="peas-term">Actuators</div>
+                <p class="peas-desc">4-way grid locomotion (N/S/E/W), target lock, close-range melee capture.</p>
+              </div>
+              <div class="peas-cell">
+                <div class="peas-term">Sensors</div>
+                <p class="peas-desc">Bresenham line-of-sight raycast, Manhattan distance check, tile walkability.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Behaviour Tree View -->
+        <div id="btInspector" class="hidden-panel">
+          <div class="section-head" style="margin-bottom:8px;">
+            <h3 class="section-title" style="font-size:14px;">Live Behaviour Tree Execution</h3>
+            <span class="section-meta">Evaluated root-to-leaf</span>
+          </div>
+          <div class="bt-legend" style="margin-bottom:8px;">
+            <span><strong>?</strong> Selector</span>
+            <span><strong>&rarr;</strong> Sequencer</span>
+            <span><strong>!</strong> Decorator (Inverter)</span>
+            <span><strong>[ ]</strong> Leaf Node</span>
+          </div>
+          <div id="btTreeContainer" class="bt-tree" role="tree" aria-label="Behaviour Tree Node Hierarchy"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Architectural Comparison -->
+    <section id="comparison" class="comparison-section" aria-label="FSM vs Behaviour Tree Comparison">
+      <div class="section-head">
+        <h2 class="section-title">Architecture Comparison: Finite State Machine vs. Behaviour Tree</h2>
+        <span class="section-meta">Design trade-offs</span>
+      </div>
+      <div class="comparison-grid">
+        <div class="comp-column">
+          <h3 class="comp-title">Finite State Machine (FSM)</h3>
+          <ul class="comp-list">
+            <li><strong>Control Flow:</strong> Flat graph of mutually exclusive states connected by explicit transition conditions.</li>
+            <li><strong>Scalability:</strong> Transition count can grow quadratically (O(N&sup2;)) as new variables like health, ammo, and stealth are added.</li>
+            <li><strong>Predictability:</strong> Easy to audit small agents via a State Transition Table and P.E.A.S. model, provided every state has valid exit paths.</li>
+            <li><strong>Modularity:</strong> Behaviours are tightly coupled to specific source and target states, making subtree reuse harder.</li>
+          </ul>
+        </div>
+        <div class="comp-column">
+          <h3 class="comp-title">Behaviour Tree (BT)</h3>
+          <ul class="comp-list">
+            <li><strong>Control Flow:</strong> Hierarchical tree evaluated top-down each tick using Selector, Sequencer, Decorator, and Leaf nodes.</li>
+            <li><strong>Return States:</strong> Every node explicitly returns <code>SUCCESS</code>, <code>FAILURE</code>, or <code>RUNNING</code>, enabling seamless multi-tick actions like reloading or resting.</li>
+            <li><strong>Reactivity:</strong> Higher-priority branches (e.g., Retreat &amp; Heal, Stealth Cloak check) automatically interrupt lower-priority tasks without extra edges.</li>
+            <li><strong>Modularity:</strong> Subtrees and Decorators (such as <code>Inverter</code>) can be rearranged or reused independently across agents.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. GRID DEFINITION (16x12, guaranteed single connected component)
+      // =========================================================================
+      const COLS = 16;
+      const ROWS = 12;
+      const RAW_MAP = [
+        '################',
+        '#......#.......#',
+        '#.##.#.#.#..##.#',
+        '#....#...#.....#',
+        '#.##.###.###.#.#',
+        '#..............#',
+        '#.#.###.###.##.#',
+        '#....#...#.....#',
+        '#.##.#.#.#..##.#',
+        '#......#.......#',
+        '#..##......##..#',
+        '################'
+      ];
+
+      const GRID = RAW_MAP.map(row => row.split('').map(ch => (ch === '#' ? 1 : 0)));
+      const PATROL_WAYPOINTS = [
+        { x: 14, y: 1 },
+        { x: 11, y: 3 },
+        { x: 8,  y: 5 },
+        { x: 3,  y: 7 },
+        { x: 8,  y: 9 },
+        { x: 12, y: 7 }
+      ];
+      const REPAIR_DOCK = { x: 14, y: 1 };
+      const SHOCK_TRAPS = [
+        { x: 6, y: 5, cooldown: 0 },
+        { x: 10, y: 5, cooldown: 0 }
+      ];
+      const PLAYER_SPAWN = { x: 1, y: 9 };
+      const ENEMY_SPAWN = { x: 14, y: 1 };
+
+      // =========================================================================
+      // 2. WEB AUDIO SYNTHESIS (Clean micro-SFX, zero external assets)
+      // =========================================================================
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function playTone(freq, duration, type = 'sine', gainVal = 0.06, slideTo = null) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (_) {
+          // Ignore audio errors when blocked
+        }
+      }
+
+      const SFX = {
+        coin: () => playTone(660, 0.12, 'triangle', 0.07, 990),
+        cloak: () => playTone(440, 0.24, 'sine', 0.06, 880),
+        alert: () => playTone(520, 0.14, 'square', 0.04, 620),
+        emp: () => playTone(260, 0.26, 'sawtooth', 0.06, 90),
+        laser: () => playTone(780, 0.14, 'sawtooth', 0.04, 240),
+        win: () => {
+          playTone(523, 0.14, 'triangle', 0.07);
+          setTimeout(() => playTone(659, 0.14, 'triangle', 0.07), 90);
+          setTimeout(() => playTone(784, 0.25, 'triangle', 0.08), 180);
+        },
+        lose: () => {
+          playTone(280, 0.18, 'sawtooth', 0.06, 180);
+          setTimeout(() => playTone(180, 0.28, 'sawtooth', 0.06, 110), 140);
+        }
+      };
+
+      // =========================================================================
+      // 3. PATHFINDING & LINE OF SIGHT UTILITIES
+      // =========================================================================
+      function isWalkable(x, y) {
+        return x >= 0 && x < COLS && y >= 0 && y < ROWS && GRID[y][x] === 0;
+      }
+
+      function manhattan(a, b) {
+        return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+      }
+
+      function hasLineOfSight(a, b) {
+        let x0 = a.x, y0 = a.y;
+        const x1 = b.x, y1 = b.y;
+        const dx = Math.abs(x1 - x0);
+        const dy = Math.abs(y1 - y0);
+        const sx = x0 < x1 ? 1 : -1;
+        const sy = y0 < y1 ? 1 : -1;
+        let err = dx - dy;
+
+        while (true) {
+          if (!isWalkable(x0, y0)) return false;
+          if (x0 === x1 && y0 === y1) return true;
+          const e2 = 2 * err;
+          if (e2 > -dy) { err -= dy; x0 += sx; }
+          if (e2 < dx)  { err += dx; y0 += sy; }
+        }
+      }
+
+      function bfsNextStep(start, goal) {
+        if (start.x === goal.x && start.y === goal.y) return { x: start.x, y: start.y };
+        const queue = [{ x: start.x, y: start.y }];
+        const visited = new Set([`${start.x},${start.y}`]);
+        const parent = new Map();
+        const dirs = [
+          { x: 0, y: -1 },
+          { x: 1, y: 0 },
+          { x: 0, y: 1 },
+          { x: -1, y: 0 }
+        ];
+
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          if (cur.x === goal.x && cur.y === goal.y) {
+            let step = cur;
+            while (true) {
+              const p = parent.get(`${step.x},${step.y}`);
+              if (!p || (p.x === start.x && p.y === start.y)) return step;
+              step = p;
+            }
+          }
+          for (const d of dirs) {
+            const nx = cur.x + d.x;
+            const ny = cur.y + d.y;
+            const key = `${nx},${ny}`;
+            if (isWalkable(nx, ny) && !visited.has(key)) {
+              visited.add(key);
+              parent.set(key, cur);
+              queue.push({ x: nx, y: ny });
+            }
+          }
+        }
+        // Fallback: stay put or step to any open neighbor (never deadlocks)
+        for (const d of dirs) {
+          if (isWalkable(start.x + d.x, start.y + d.y)) {
+            return { x: start.x + d.x, y: start.y + d.y };
+          }
+        }
+        return { x: start.x, y: start.y };
+      }
+
+      function stepAwayFrom(start, threat) {
+        const dirs = [
+          { x: 0, y: -1 },
+          { x: 1, y: 0 },
+          { x: 0, y: 1 },
+          { x: -1, y: 0 }
+        ];
+        let best = { x: start.x, y: start.y };
+        let bestDist = manhattan(start, threat);
+        for (const d of dirs) {
+          const nx = start.x + d.x;
+          const ny = start.y + d.y;
+          if (isWalkable(nx, ny)) {
+            const dist = manhattan({ x: nx, y: ny }, threat);
+            if (dist > bestDist) {
+              bestDist = dist;
+              best = { x: nx, y: ny };
+            }
+          }
+        }
+        return best;
+      }
+
+      // =========================================================================
+      // 4. BEHAVIOUR TREE FRAMEWORK (Selector, Sequencer, Decorator, Leaf)
+      // =========================================================================
+      const BTStatus = {
+        SUCCESS: 'SUCCESS',
+        FAILURE: 'FAILURE',
+        RUNNING: 'RUNNING',
+        IDLE: 'IDLE'
+      };
+
+      class BTNode {
+        constructor(id, name, kind, depth = 0) {
+          this.id = id;
+          this.name = name;
+          this.kind = kind; // 'selector' | 'sequencer' | 'decorator' | 'leaf'
+          this.depth = depth;
+          this.lastStatus = BTStatus.IDLE;
+        }
+        resetTrace() {
+          this.lastStatus = BTStatus.IDLE;
+        }
+        tick(_ctx) {
+          return BTStatus.FAILURE;
+        }
+      }
+
+      class SelectorNode extends BTNode {
+        constructor(id, name, children, depth = 0) {
+          super(id, name, 'selector', depth);
+          this.children = children;
+        }
+        resetTrace() {
+          super.resetTrace();
+          this.children.forEach(c => c.resetTrace());
+        }
+        tick(ctx) {
+          for (const child of this.children) {
+            const status = child.tick(ctx);
+            if (status === BTStatus.SUCCESS || status === BTStatus.RUNNING) {
+              this.lastStatus = status;
+              return status;
+            }
+          }
+          this.lastStatus = BTStatus.FAILURE;
+          return BTStatus.FAILURE;
+        }
+      }
+
+      class SequencerNode extends BTNode {
+        constructor(id, name, children, depth = 0) {
+          super(id, name, 'sequencer', depth);
+          this.children = children;
+        }
+        resetTrace() {
+          super.resetTrace();
+          this.children.forEach(c => c.resetTrace());
+        }
+        tick(ctx) {
+          for (const child of this.children) {
+            const status = child.tick(ctx);
+            if (status === BTStatus.FAILURE) {
+              this.lastStatus = BTStatus.FAILURE;
+              return BTStatus.FAILURE;
+            }
+            if (status === BTStatus.RUNNING) {
+              this.lastStatus = BTStatus.RUNNING;
+              return BTStatus.RUNNING;
+            }
+          }
+          this.lastStatus = BTStatus.SUCCESS;
+          return BTStatus.SUCCESS;
+        }
+      }
+
+      class InverterDecorator extends BTNode {
+        constructor(id, name, child, depth = 0) {
+          super(id, name, 'decorator', depth);
+          this.child = child;
+        }
+        resetTrace() {
+          super.resetTrace();
+          this.child.resetTrace();
+        }
+        tick(ctx) {
+          const status = this.child.tick(ctx);
+          if (status === BTStatus.SUCCESS) {
+            this.lastStatus = BTStatus.FAILURE;
+          } else if (status === BTStatus.FAILURE) {
+            this.lastStatus = BTStatus.SUCCESS;
+          } else {
+            this.lastStatus = BTStatus.RUNNING;
+          }
+          return this.lastStatus;
+        }
+      }
+
+      class LeafNode extends BTNode {
+        constructor(id, name, fn, depth = 0) {
+          super(id, name, 'leaf', depth);
+          this.fn = fn;
+        }
+        tick(ctx) {
+          this.lastStatus = this.fn(ctx);
+          return this.lastStatus;
+        }
+      }
+
+      // Build the sentinel Behaviour Tree
+      function createSentinelBehaviourTree() {
+        return new SelectorNode('root', 'Root Sentinel AI', [
+          // Branch 1: Emergency Retreat & Heal when Health critical
+          new SequencerNode('seq-retreat', 'Emergency Retreat & Repair', [
+            new LeafNode('cond-hp', 'Health <= 30 or Repairing?', (ctx) => {
+              if (ctx.enemy.health <= 30 || (ctx.enemy.repairing && ctx.enemy.health < 90)) {
+                ctx.enemy.repairing = true;
+                return BTStatus.SUCCESS;
+              }
+              ctx.enemy.repairing = false;
+              return BTStatus.FAILURE;
+            }, 2),
+            new LeafNode('act-dock', 'Move to Repair Dock', (ctx) => {
+              if (ctx.enemy.x === REPAIR_DOCK.x && ctx.enemy.y === REPAIR_DOCK.y) {
+                return BTStatus.SUCCESS;
+              }
+              const step = bfsNextStep(ctx.enemy, REPAIR_DOCK);
+              ctx.moveEnemy(step.x, step.y);
+              ctx.activeLeaf = 'Move to Repair Dock';
+              ctx.reason = `Retreating to dock (${ctx.enemy.health} HP)`;
+              return BTStatus.RUNNING;
+            }, 2),
+            new LeafNode('act-heal', 'Repair Hull (+25 HP)', (ctx) => {
+              ctx.enemy.health = Math.min(100, ctx.enemy.health + 25);
+              ctx.enemy.stamina = Math.min(100, ctx.enemy.stamina + 10);
+              ctx.enemy.statusTag = 'REPAIR';
+              ctx.activeLeaf = 'Repair Hull (+25 HP)';
+              ctx.reason = `Repairing hull at dock (${ctx.enemy.health}/100 HP)`;
+              if (ctx.enemy.health >= 90) {
+                ctx.enemy.repairing = false;
+                return BTStatus.SUCCESS;
+              }
+              return BTStatus.RUNNING;
+            }, 2)
+          ], 1),
+
+          // Branch 2: Stamina Recovery
+          new SequencerNode('seq-stamina', 'Stamina Recovery', [
+            new LeafNode('cond-stam', 'Stamina < 20 or Resting?', (ctx) => {
+              if (ctx.enemy.stamina < 20 || (ctx.enemy.resting && ctx.enemy.stamina < 75)) {
+                ctx.enemy.resting = true;
+                return BTStatus.SUCCESS;
+              }
+              ctx.enemy.resting = false;
+              return BTStatus.FAILURE;
+            }, 2),
+            new LeafNode('act-rest', 'Rest & Recharge Stamina', (ctx) => {
+              ctx.enemy.stamina = Math.min(100, ctx.enemy.stamina + 20);
+              ctx.enemy.statusTag = 'REST';
+              ctx.activeLeaf = 'Rest & Recharge Stamina';
+              ctx.reason = `Recovering stamina (${ctx.enemy.stamina}/100)`;
+              if (ctx.enemy.stamina >= 75) {
+                ctx.enemy.resting = false;
+                return BTStatus.SUCCESS;
+              }
+              return BTStatus.RUNNING;
+            }, 2)
+          ], 1),
+
+          // Branch 3: Engage Visible & Uncloaked Player
+          new SequencerNode('seq-engage', 'Engage Visible Player', [
+            new InverterDecorator('dec-not-cloaked', 'Inverter (!): Not Cloaked',
+              new LeafNode('cond-cloaked', 'Player Stealth Cloak Active?', (ctx) => {
+                return ctx.player.cloakTimer > 0 ? BTStatus.SUCCESS : BTStatus.FAILURE;
+              }, 3),
+            2),
+            new LeafNode('cond-los', 'Line of Sight (Dist <= 7)?', (ctx) => {
+              const dist = manhattan(ctx.enemy, ctx.player);
+              const visible = dist <= 7 && hasLineOfSight(ctx.enemy, ctx.player);
+              return visible ? BTStatus.SUCCESS : BTStatus.FAILURE;
+            }, 2),
+            new SelectorNode('sel-combat', 'Combat Tactics', [
+              // Ranged Attack Sequence
+              new SequencerNode('seq-ranged', 'Ranged Pulse Attack', [
+                new LeafNode('cond-range', 'In Bolt Range (Dist <= 4 & Aligned)?', (ctx) => {
+                  const aligned = ctx.enemy.x === ctx.player.x || ctx.enemy.y === ctx.player.y;
+                  const dist = manhattan(ctx.enemy, ctx.player);
+                  return (aligned && dist <= 4 && dist >= 1) ? BTStatus.SUCCESS : BTStatus.FAILURE;
+                }, 4),
+                new SelectorNode('sel-ammo', 'Ammo Check & Reload', [
+                  new LeafNode('cond-ammo', 'Ammo > 0?', (ctx) => {
+                    return ctx.enemy.ammo > 0 ? BTStatus.SUCCESS : BTStatus.FAILURE;
+                  }, 5),
+                  new LeafNode('act-reload', 'Reload Ammo (2 ticks)', (ctx) => {
+                    ctx.enemy.reloadProgress += 1;
+                    ctx.enemy.statusTag = 'RELOAD';
+                    ctx.activeLeaf = 'Reload Ammo';
+                    ctx.reason = `Reloading pulse cell (${ctx.enemy.reloadProgress}/2)`;
+                    if (ctx.enemy.reloadProgress >= 2) {
+                      ctx.enemy.ammo = 5;
+                      ctx.enemy.reloadProgress = 0;
+                      return BTStatus.SUCCESS;
+                    }
+                    return BTStatus.RUNNING;
+                  }, 5)
+                ], 4),
+                new LeafNode('act-fire', 'Fire Pulse Bolt (-1 Ammo)', (ctx) => {
+                  if (ctx.enemy.ammo <= 0) return BTStatus.FAILURE;
+                  ctx.enemy.ammo -= 1;
+                  ctx.enemy.stamina = Math.max(0, ctx.enemy.stamina - 4);
+                  ctx.fireBolt();
+                  ctx.enemy.statusTag = 'FIRE';
+                  ctx.activeLeaf = 'Fire Pulse Bolt';
+                  ctx.reason = `Firing pulse bolt (${ctx.enemy.ammo}/5 ammo left)`;
+                  return BTStatus.SUCCESS;
+                }, 4)
+              ], 3),
+
+              // Chase Fallback
+              new LeafNode('act-chase', 'Chase Player (-8 Stamina)', (ctx) => {
+                const next = bfsNextStep(ctx.enemy, ctx.player);
+                ctx.moveEnemy(next.x, next.y);
+                ctx.enemy.stamina = Math.max(0, ctx.enemy.stamina - 8);
+                ctx.enemy.statusTag = 'CHASE';
+                ctx.activeLeaf = 'Chase Player';
+                ctx.reason = `Pursuing visible player (${ctx.enemy.stamina} stamina)`;
+                if (ctx.enemy.x === ctx.player.x && ctx.enemy.y === ctx.player.y) {
+                  ctx.triggerCatch();
+                  return BTStatus.SUCCESS;
+                }
+                return BTStatus.RUNNING;
+              }, 3)
+            ], 2)
+          ], 1),
+
+          // Branch 4: Default Patrol
+          new LeafNode('act-patrol', 'Patrol Waypoints (+4 Stamina)', (ctx) => {
+            ctx.advancePatrol();
+            ctx.enemy.stamina = Math.min(100, ctx.enemy.stamina + 4);
+            ctx.enemy.statusTag = 'PATROL';
+            ctx.activeLeaf = 'Patrol Waypoints';
+            ctx.reason = ctx.player.cloakTimer > 0
+              ? 'Player cloaked — reverting to patrol route.'
+              : 'Scanning corridors along patrol loop.';
+            return BTStatus.RUNNING;
+          }, 1)
+        ], 0);
+      }
+
+      // Flatten tree for rendering
+      function flattenBT(node, out = []) {
+        out.push(node);
+        if (node.children) {
+          node.children.forEach(c => flattenBT(c, out));
+        } else if (node.child) {
+          flattenBT(node.child, out);
+        }
+        return out;
+      }
+
+      // =========================================================================
+      // 5. GAME STATE & ENGINE
+      // =========================================================================
+      const state = {
+        phase: 'TITLE', // 'TITLE' | 'PLAYING' | 'PAUSED' | 'VICTORY' | 'GAME_OVER'
+        aiMode: 'FSM',  // 'FSM' | 'BT'
+        speedMult: 1,
+        ticks: 0,
+        score: 0,
+        coins: [],
+        totalCoins: 12,
+        cloakPickup: null, // { x, y, respawnTimer }
+        empCooldown: 0,
+        empWaveTimer: 0,
+        bolts: [], // { x, y, dx, dy }
+        player: {
+          x: PLAYER_SPAWN.x,
+          y: PLAYER_SPAWN.y,
+          facing: 'right',
+          cloakTimer: 0,
+          moveCooldown: 0
+        },
+        enemy: {
+          x: ENEMY_SPAWN.x,
+          y: ENEMY_SPAWN.y,
+          facing: 'left',
+          waypointIdx: 1,
+          // FSM
+          fsmState: 'PATROL',
+          fsmRule: 'patrol-loop',
+          fsmReason: 'Following patrol waypoints via BFS shortest path.',
+          lostSightTicks: 0,
+          // BT
+          health: 100,
+          stamina: 100,
+          ammo: 5,
+          reloadProgress: 0,
+          repairing: false,
+          resting: false,
+          statusTag: 'PATROL',
+          activeLeaf: 'Patrol Waypoints',
+          btReason: 'Scanning corridors along patrol loop.'
+        },
+        btRoot: createSentinelBehaviourTree()
+      };
+
+      function getAllFloorCells() {
+        const list = [];
+        for (let y = 0; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            if (GRID[y][x] === 0) list.push({ x, y });
+          }
+        }
+        return list;
+      }
+
+      function populateItems() {
+        const excluded = new Set([
+          `${PLAYER_SPAWN.x},${PLAYER_SPAWN.y}`,
+          `${ENEMY_SPAWN.x},${ENEMY_SPAWN.y}`,
+          '8,5',
+          ...SHOCK_TRAPS.map(t => `${t.x},${t.y}`)
+        ]);
+        const candidates = getAllFloorCells().filter(c => !excluded.has(`${c.x},${c.y}`));
+        // Deterministic well-spread coin layout using stride + shuffle-free spread
+        const chosen = [];
+        const step = Math.floor(candidates.length / state.totalCoins);
+        for (let i = 0; i < state.totalCoins; i++) {
+          const idx = (i * step + 2) % candidates.length;
+          chosen.push({ x: candidates[idx].x, y: candidates[idx].y, collected: false });
+        }
+        state.coins = chosen;
+
+        // Place stealth cloak near central corridor
+        const cloakSpot = { x: 8, y: 5 };
+        state.cloakPickup = { x: cloakSpot.x, y: cloakSpot.y, active: true, respawnTicks: 0 };
+      }
+
+      function resetRun(autoStart = true) {
+        state.ticks = 0;
+        state.score = 0;
+        state.empCooldown = 0;
+        state.empWaveTimer = 0;
+        state.bolts = [];
+        SHOCK_TRAPS.forEach(t => { t.cooldown = 0; });
+
+        state.player = {
+          x: PLAYER_SPAWN.x,
+          y: PLAYER_SPAWN.y,
+          facing: 'right',
+          cloakTimer: 0,
+          moveCooldown: 0
+        };
+
+        state.enemy = {
+          x: ENEMY_SPAWN.x,
+          y: ENEMY_SPAWN.y,
+          facing: 'left',
+          waypointIdx: 1,
+          fsmState: 'PATROL',
+          fsmRule: 'patrol-loop',
+          fsmReason: 'Following patrol waypoints via BFS shortest path.',
+          lostSightTicks: 0,
+          health: 100,
+          stamina: 100,
+          ammo: 5,
+          reloadProgress: 0,
+          repairing: false,
+          resting: false,
+          statusTag: 'PATROL',
+          activeLeaf: 'Patrol Waypoints',
+          btReason: 'Scanning corridors along patrol loop.'
+        };
+
+        state.btRoot = createSentinelBehaviourTree();
+        populateItems();
+        state.phase = autoStart ? 'PLAYING' : 'TITLE';
+        updateOverlay();
+        syncUI();
+      }
+
+      // =========================================================================
+      // 6. PLAYER ACTIONS
+      // =========================================================================
+      function movePlayer(dx, dy) {
+        if (state.phase !== 'PLAYING') return;
+        const nx = state.player.x + dx;
+        const ny = state.player.y + dy;
+        if (dx === 1) state.player.facing = 'right';
+        else if (dx === -1) state.player.facing = 'left';
+        else if (dy === 1) state.player.facing = 'down';
+        else if (dy === -1) state.player.facing = 'up';
+
+        if (!isWalkable(nx, ny)) return;
+        state.player.x = nx;
+        state.player.y = ny;
+
+        // Collect coin
+        for (const coin of state.coins) {
+          if (!coin.collected && coin.x === nx && coin.y === ny) {
+            coin.collected = true;
+            state.score += 100;
+            SFX.coin();
+            break;
+          }
+        }
+
+        // Collect stealth cloak
+        if (state.cloakPickup && state.cloakPickup.active && state.cloakPickup.x === nx && state.cloakPickup.y === ny) {
+          state.cloakPickup.active = false;
+          state.cloakPickup.respawnTicks = 28;
+          state.player.cloakTimer = 14; // 14 AI ticks of stealth
+          state.score += 50;
+          SFX.cloak();
+        }
+
+        // Check victory
+        if (state.coins.every(c => c.collected)) {
+          state.phase = 'VICTORY';
+          SFX.win();
+          updateOverlay();
+        } else if (state.enemy.x === nx && state.enemy.y === ny && state.player.cloakTimer <= 0) {
+          // Bumped straight into uncloaked enemy
+          if (state.aiMode === 'FSM') {
+            state.enemy.fsmState = 'ATTACK';
+            state.enemy.fsmRule = 'chase-to-attack';
+            state.enemy.fsmReason = 'Player entered sentinel tile — target captured.';
+          }
+          triggerGameOver('Captured by Sentinel');
+        }
+        syncUI();
+      }
+
+      function triggerEMP() {
+        if (state.phase !== 'PLAYING' || state.empCooldown > 0) return;
+        state.empCooldown = 10;
+        state.empWaveTimer = 0.35;
+        SFX.emp();
+        const dist = manhattan(state.player, state.enemy);
+        if (dist <= 3 && state.aiMode === 'BT') {
+          state.enemy.health = Math.max(5, state.enemy.health - 40);
+          state.enemy.stamina = Math.max(0, state.enemy.stamina - 20);
+        }
+        syncUI();
+      }
+
+      function triggerGameOver(reasonText) {
+        state.phase = 'GAME_OVER';
+        SFX.lose();
+        updateOverlay(reasonText);
+        syncUI();
+      }
+
+      // =========================================================================
+      // 7. AI SIMULATION TICK (FSM & BT)
+      // =========================================================================
+      function moveEnemyTo(nx, ny) {
+        if (nx > state.enemy.x) state.enemy.facing = 'right';
+        else if (nx < state.enemy.x) state.enemy.facing = 'left';
+        else if (ny > state.enemy.y) state.enemy.facing = 'down';
+        else if (ny < state.enemy.y) state.enemy.facing = 'up';
+        state.enemy.x = nx;
+        state.enemy.y = ny;
+      }
+
+      function advanceEnemyPatrol() {
+        const wp = PATROL_WAYPOINTS[state.enemy.waypointIdx];
+        if (state.enemy.x === wp.x && state.enemy.y === wp.y) {
+          state.enemy.waypointIdx = (state.enemy.waypointIdx + 1) % PATROL_WAYPOINTS.length;
+        }
+        const target = PATROL_WAYPOINTS[state.enemy.waypointIdx];
+        const next = bfsNextStep(state.enemy, target);
+        moveEnemyTo(next.x, next.y);
+      }
+
+      function tickFSM() {
+        const e = state.enemy;
+        const p = state.player;
+        const dist = manhattan(e, p);
+        const canSee = p.cloakTimer <= 0 && dist <= 6 && hasLineOfSight(e, p);
+
+        if (e.fsmState === 'PATROL') {
+          if (canSee) {
+            e.fsmState = 'CHASE';
+            e.fsmRule = 'patrol-to-chase';
+            e.fsmReason = `Player spotted at distance ${dist} — switching to CHASE.`;
+            e.lostSightTicks = 0;
+            SFX.alert();
+            const next = bfsNextStep(e, p);
+            moveEnemyTo(next.x, next.y);
+          } else {
+            e.fsmRule = 'patrol-loop';
+            e.fsmReason = `Moving to waypoint W${e.waypointIdx + 1} (${PATROL_WAYPOINTS[e.waypointIdx].x}, ${PATROL_WAYPOINTS[e.waypointIdx].y}).`;
+            advanceEnemyPatrol();
+          }
+        } else if (e.fsmState === 'CHASE') {
+          if (canSee && dist <= 1) {
+            e.fsmState = 'ATTACK';
+            e.fsmRule = 'chase-to-attack';
+            e.fsmReason = 'Target within strike range (Dist <= 1) — Game Over.';
+            moveEnemyTo(p.x, p.y);
+            triggerGameOver('Caught by FSM Sentinel (ATTACK state)');
+            return;
+          }
+          if (canSee) {
+            e.lostSightTicks = 0;
+            e.fsmRule = 'chase-step';
+            e.fsmReason = `Pursuing player via BFS (Dist: ${dist}).`;
+            const next = bfsNextStep(e, p);
+            moveEnemyTo(next.x, next.y);
+            if (e.x === p.x && e.y === p.y) {
+              e.fsmState = 'ATTACK';
+              e.fsmRule = 'chase-to-attack';
+              e.fsmReason = 'Target intercepted — Game Over.';
+              triggerGameOver('Caught by FSM Sentinel (ATTACK state)');
+            }
+          } else {
+            e.lostSightTicks += 1;
+            if (e.lostSightTicks > 2) {
+              e.fsmState = 'PATROL';
+              e.fsmRule = 'chase-to-patrol';
+              e.fsmReason = p.cloakTimer > 0
+                ? 'Player cloaked — disengaging back to PATROL.'
+                : 'Lost line of sight — returning to PATROL.';
+              advanceEnemyPatrol();
+            } else {
+              e.fsmRule = 'chase-step';
+              e.fsmReason = `Searching last known corridor (${e.lostSightTicks}/2)...`;
+              const next = bfsNextStep(e, p);
+              moveEnemyTo(next.x, next.y);
+            }
+          }
+        } else if (e.fsmState === 'ATTACK') {
+          // Deadlock safety guard: if somehow still in PLAYING, reset cleanly to PATROL
+          e.fsmState = 'PATROL';
+          e.fsmRule = 'attack-reset';
+          e.fsmReason = 'Transitioned cleanly back to PATROL.';
+        }
+      }
+
+      function tickBehaviourTree() {
+        state.btRoot.resetTrace();
+        const ctx = {
+          enemy: state.enemy,
+          player: state.player,
+          activeLeaf: 'Patrol Waypoints',
+          reason: 'Evaluating behaviour tree...',
+          moveEnemy: moveEnemyTo,
+          advancePatrol: advanceEnemyPatrol,
+          fireBolt: () => {
+            const dx = Math.sign(state.player.x - state.enemy.x);
+            const dy = Math.sign(state.player.y - state.enemy.y);
+            state.bolts.push({
+              x: state.enemy.x + dx,
+              y: state.enemy.y + dy,
+              dx,
+              dy
+            });
+            SFX.laser();
+          },
+          triggerCatch: () => {
+            triggerGameOver('Intercepted by BT Sentinel');
+          }
+        };
+
+        state.btRoot.tick(ctx);
+        state.enemy.activeLeaf = ctx.activeLeaf;
+        state.enemy.btReason = ctx.reason;
+      }
+
+      function stepSimulationTick() {
+        if (state.phase !== 'PLAYING' && state.phase !== 'PAUSED') return;
+        state.ticks += 1;
+
+        // Timers
+        if (state.player.cloakTimer > 0) state.player.cloakTimer -= 1;
+        if (state.empCooldown > 0) state.empCooldown -= 1;
+        if (state.cloakPickup && !state.cloakPickup.active) {
+          state.cloakPickup.respawnTicks -= 1;
+          if (state.cloakPickup.respawnTicks <= 0) {
+            state.cloakPickup.active = true;
+          }
+        }
+        SHOCK_TRAPS.forEach(t => { if (t.cooldown > 0) t.cooldown -= 1; });
+
+        // Move active pulse bolts
+        const remainingBolts = [];
+        for (const bolt of state.bolts) {
+          if (!isWalkable(bolt.x, bolt.y)) continue;
+          if (bolt.x === state.player.x && bolt.y === state.player.y && state.player.cloakTimer <= 0) {
+            triggerGameOver('Hit by Sentinel Pulse Bolt');
+            return;
+          }
+          const nx = bolt.x + bolt.dx;
+          const ny = bolt.y + bolt.dy;
+          if (isWalkable(nx, ny)) {
+            if (nx === state.player.x && ny === state.player.y && state.player.cloakTimer <= 0) {
+              triggerGameOver('Hit by Sentinel Pulse Bolt');
+              return;
+            }
+            remainingBolts.push({ x: nx, y: ny, dx: bolt.dx, dy: bolt.dy });
+          }
+        }
+        state.bolts = remainingBolts;
+
+        // Run selected AI brain
+        if (state.aiMode === 'FSM') {
+          tickFSM();
+        } else {
+          tickBehaviourTree();
+          // Shock traps damage enemy in BT mode
+          for (const trap of SHOCK_TRAPS) {
+            if (trap.cooldown === 0 && state.enemy.x === trap.x && state.enemy.y === trap.y) {
+              state.enemy.health = Math.max(5, state.enemy.health - 35);
+              trap.cooldown = 12;
+              SFX.emp();
+            }
+          }
+        }
+
+        syncUI();
+      }
+
+      // =========================================================================
+      // 8. CANVAS RENDERER (HiDPI Crisp Tactical Grid)
+      // =========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      function renderCanvas(timeMs) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const targetW = Math.round(rect.width * dpr);
+        const targetH = Math.round(rect.height * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const W = rect.width;
+        const H = rect.height;
+        const cellW = W / COLS;
+        const cellH = H / ROWS;
+
+        // Background
+        ctx.fillStyle = '#070C17';
+        ctx.fillRect(0, 0, W, H);
+
+        // Floor grid lines & cells
+        for (let y = 0; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            const px = x * cellW;
+            const py = y * cellH;
+            if (GRID[y][x] === 1) {
+              ctx.fillStyle = '#1E293B';
+              ctx.fillRect(px + 1, py + 1, cellW - 2, cellH - 2);
+              ctx.fillStyle = '#334155';
+              ctx.fillRect(px + 2, py + 2, cellW - 4, 3);
+            } else {
+              ctx.fillStyle = (x + y) % 2 === 0 ? '#0B1324' : '#0D1629';
+              ctx.fillRect(px, py, cellW, cellH);
+              ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+              ctx.strokeRect(px, py, cellW, cellH);
+            }
+          }
+        }
+
+        // Patrol waypoint path
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        PATROL_WAYPOINTS.forEach((wp, i) => {
+          const cx = (wp.x + 0.5) * cellW;
+          const cy = (wp.y + 0.5) * cellH;
+          if (i === 0) ctx.moveTo(cx, cy);
+          else ctx.lineTo(cx, cy);
+        });
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        PATROL_WAYPOINTS.forEach((wp, i) => {
+          const cx = (wp.x + 0.5) * cellW;
+          const cy = (wp.y + 0.5) * cellH;
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+          ctx.font = '600 10px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`W${i + 1}`, cx, cy);
+        });
+
+        // BT Repair Dock & Shock Traps
+        if (state.aiMode === 'BT') {
+          const rx = REPAIR_DOCK.x * cellW;
+          const ry = REPAIR_DOCK.y * cellH;
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+          ctx.fillRect(rx + 4, ry + 4, cellW - 8, cellH - 8);
+          ctx.strokeStyle = '#10B981';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(rx + 4, ry + 4, cellW - 8, cellH - 8);
+          ctx.fillStyle = '#34D399';
+          ctx.font = '700 10px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('FIX', rx + cellW / 2, ry + cellH / 2);
+
+          for (const trap of SHOCK_TRAPS) {
+            const tx = trap.x * cellW;
+            const ty = trap.y * cellH;
+            ctx.fillStyle = trap.cooldown > 0 ? 'rgba(100, 116, 139, 0.14)' : 'rgba(167, 139, 250, 0.22)';
+            ctx.fillRect(tx + 5, ty + 5, cellW - 10, cellH - 10);
+            ctx.strokeStyle = trap.cooldown > 0 ? '#64748B' : '#A78BFA';
+            ctx.strokeRect(tx + 5, ty + 5, cellW - 10, cellH - 10);
+            ctx.fillStyle = trap.cooldown > 0 ? '#94A3B8' : '#DDD6FE';
+            ctx.font = '700 9px "IBM Plex Mono", monospace';
+            ctx.fillText('EMP', tx + cellW / 2, ty + cellH / 2);
+          }
+        }
+
+        // Coins
+        const pulse = Math.sin(timeMs / 260) * 1.5;
+        for (const coin of state.coins) {
+          if (coin.collected) continue;
+          const cx = (coin.x + 0.5) * cellW;
+          const cy = (coin.y + 0.5) * cellH;
+          const r = Math.min(cellW, cellH) * 0.24 + pulse * 0.3;
+          ctx.fillStyle = '#F59E0B';
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#FDE68A';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Stealth Cloak Pickup
+        if (state.cloakPickup && state.cloakPickup.active) {
+          const sx = (state.cloakPickup.x + 0.5) * cellW;
+          const sy = (state.cloakPickup.y + 0.5) * cellH;
+          const r = Math.min(cellW, cellH) * 0.3;
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, r + 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#10B981';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - r);
+          ctx.lineTo(sx + r * 0.85, sy);
+          ctx.lineTo(sx, sy + r);
+          ctx.lineTo(sx - r * 0.85, sy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#A7F3D0';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Enemy Sight Line when chasing/locked
+        const dist = manhattan(state.enemy, state.player);
+        const maxSight = state.aiMode === 'FSM' ? 6 : 7;
+        const seesPlayer = state.player.cloakTimer <= 0 && dist <= maxSight && hasLineOfSight(state.enemy, state.player);
+        if (seesPlayer) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo((state.enemy.x + 0.5) * cellW, (state.enemy.y + 0.5) * cellH);
+          ctx.lineTo((state.player.x + 0.5) * cellW, (state.player.y + 0.5) * cellH);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // EMP Wave visual
+        if (state.empWaveTimer > 0) {
+          const px = (state.player.x + 0.5) * cellW;
+          const py = (state.player.y + 0.5) * cellH;
+          const radius = (1 - state.empWaveTimer / 0.35) * cellW * 3.2;
+          ctx.strokeStyle = `rgba(245, 158, 11, ${state.empWaveTimer / 0.35})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(px, py, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Active Pulse Bolts
+        for (const bolt of state.bolts) {
+          const bx = (bolt.x + 0.5) * cellW;
+          const by = (bolt.y + 0.5) * cellH;
+          ctx.fillStyle = '#FB7185';
+          ctx.beginPath();
+          ctx.arc(bx, by, Math.min(cellW, cellH) * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#FECDD3';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Player Agent
+        {
+          const px = (state.player.x + 0.5) * cellW;
+          const py = (state.player.y + 0.5) * cellH;
+          const r = Math.min(cellW, cellH) * 0.34;
+
+          ctx.save();
+          if (state.player.cloakTimer > 0) {
+            ctx.globalAlpha = 0.48;
+            ctx.strokeStyle = '#10B981';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.arc(px, py, r + 5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          ctx.fillStyle = '#38BDF8';
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#E0F2FE';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Facing indicator dot
+          const fOffsets = {
+            up: { dx: 0, dy: -r * 0.55 },
+            down: { dx: 0, dy: r * 0.55 },
+            left: { dx: -r * 0.55, dy: 0 },
+            right: { dx: r * 0.55, dy: 0 }
+          }[state.player.facing];
+          ctx.fillStyle = '#082F49';
+          ctx.beginPath();
+          ctx.arc(px + fOffsets.dx, py + fOffsets.dy, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Enemy Sentinel Agent
+        {
+          const ex = (state.enemy.x + 0.5) * cellW;
+          const ey = (state.enemy.y + 0.5) * cellH;
+          const r = Math.min(cellW, cellH) * 0.36;
+
+          ctx.fillStyle = seesPlayer ? '#EF4444' : '#DC2626';
+          ctx.beginPath();
+          ctx.moveTo(ex, ey - r);
+          ctx.lineTo(ex + r, ey);
+          ctx.lineTo(ex, ey + r);
+          ctx.lineTo(ex - r, ey);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#FCA5A5';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Mini HP bar above enemy in BT mode
+          if (state.aiMode === 'BT') {
+            const bw = cellW * 0.72;
+            const bx = ex - bw / 2;
+            const by = ey - r - 9;
+            ctx.fillStyle = '#0F172A';
+            ctx.fillRect(bx, by, bw, 4);
+            ctx.fillStyle = state.enemy.health > 30 ? '#10B981' : '#F59E0B';
+            ctx.fillRect(bx, by, bw * (state.enemy.health / 100), 4);
+          }
+
+          // State label beneath enemy
+          const tag = state.aiMode === 'FSM' ? state.enemy.fsmState : state.enemy.statusTag;
+          ctx.fillStyle = '#F8FAFC';
+          ctx.font = '700 9.5px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(tag, ex, ey + r + 3);
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 9. UI SYNC & INSPECTOR RENDERING
+      // =========================================================================
+      const dom = {
+        modeFsmBtn: document.getElementById('modeFsmBtn'),
+        modeBtBtn: document.getElementById('modeBtBtn'),
+        pauseBtn: document.getElementById('pauseBtn'),
+        stepBtn: document.getElementById('stepBtn'),
+        speedBtn: document.getElementById('speedBtn'),
+        soundBtn: document.getElementById('soundBtn'),
+        headerRestartBtn: document.getElementById('headerRestartBtn'),
+        overlayStartBtn: document.getElementById('overlayStartBtn'),
+        empBtn: document.getElementById('empBtn'),
+        hudCoins: document.getElementById('hudCoins'),
+        hudScore: document.getElementById('hudScore'),
+        hudCloak: document.getElementById('hudCloak'),
+        hudMode: document.getElementById('hudMode'),
+        hudActive: document.getElementById('hudActive'),
+        btMeters: document.getElementById('btMeters'),
+        valHealth: document.getElementById('valHealth'),
+        barHealth: document.getElementById('barHealth'),
+        valStamina: document.getElementById('valStamina'),
+        barStamina: document.getElementById('barStamina'),
+        valAmmo: document.getElementById('valAmmo'),
+        barAmmo: document.getElementById('barAmmo'),
+        valStealth: document.getElementById('valStealth'),
+        barStealth: document.getElementById('barStealth'),
+        inspectorTitle: document.getElementById('inspectorTitle'),
+        tickCounter: document.getElementById('tickCounter'),
+        activeBannerLabel: document.getElementById('activeBannerLabel'),
+        activeBannerValue: document.getElementById('activeBannerValue'),
+        activeBannerReason: document.getElementById('activeBannerReason'),
+        fsmInspector: document.getElementById('fsmInspector'),
+        btInspector: document.getElementById('btInspector'),
+        fsmTableBody: document.getElementById('fsmTableBody'),
+        btTreeContainer: document.getElementById('btTreeContainer'),
+        arenaOverlay: document.getElementById('arenaOverlay'),
+        overlayKicker: document.getElementById('overlayKicker'),
+        overlayTitle: document.getElementById('overlayTitle'),
+        overlayDesc: document.getElementById('overlayDesc'),
+        overlayStats: document.getElementById('overlayStats'),
+        endCoins: document.getElementById('endCoins'),
+        endScore: document.getElementById('endScore'),
+        endTicks: document.getElementById('endTicks')
+      };
+
+      function renderBehaviourTreeDOM() {
+        const nodes = flattenBT(state.btRoot);
+        const glyphMap = {
+          selector: '?',
+          sequencer: '→',
+          decorator: '!',
+          leaf: '[ ]'
+        };
+
+        dom.btTreeContainer.innerHTML = nodes.map(n => {
+          const pad = n.depth * 16;
+          return `
+            <div class="bt-node status-${n.lastStatus}" style="padding-left:${10 + pad}px" role="treeitem">
+              <span class="bt-node-left">
+                <span class="bt-glyph">${glyphMap[n.kind]}</span>
+                <span class="bt-name">${n.name}</span>
+              </span>
+              <span class="bt-status">${n.lastStatus}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function syncUI() {
+        const collected = state.coins.filter(c => c.collected).length;
+        dom.hudCoins.textContent = `${collected} / ${state.totalCoins}`;
+        dom.hudScore.textContent = String(state.score);
+        dom.tickCounter.textContent = `Tick ${state.ticks}`;
+
+        if (state.player.cloakTimer > 0) {
+          dom.hudCloak.textContent = `Cloaked (${state.player.cloakTimer}t)`;
+          dom.hudCloak.className = 'hud-val cloaked';
+        } else {
+          dom.hudCloak.textContent = 'Visible';
+          dom.hudCloak.className = 'hud-val';
+        }
+
+        const isFSM = state.aiMode === 'FSM';
+        dom.modeFsmBtn.setAttribute('aria-pressed', String(isFSM));
+        dom.modeBtBtn.setAttribute('aria-pressed', String(!isFSM));
+        dom.hudMode.textContent = isFSM ? 'FSM' : 'Behaviour Tree';
+
+        dom.fsmInspector.classList.toggle('hidden-panel', !isFSM);
+        dom.btInspector.classList.toggle('hidden-panel', isFSM);
+        dom.btMeters.classList.toggle('dimmed', isFSM);
+
+        // BT meters update
+        dom.valHealth.textContent = `${state.enemy.health}/100`;
+        dom.barHealth.style.width = `${state.enemy.health}%`;
+        dom.valStamina.textContent = `${state.enemy.stamina}/100`;
+        dom.barStamina.style.width = `${state.enemy.stamina}%`;
+        dom.valAmmo.textContent = `${state.enemy.ammo} / 5`;
+        dom.barAmmo.style.width = `${(state.enemy.ammo / 5) * 100}%`;
+
+        if (state.player.cloakTimer > 0) {
+          dom.valStealth.textContent = `${state.player.cloakTimer} ticks`;
+          dom.barStealth.style.width = `${(state.player.cloakTimer / 14) * 100}%`;
+        } else if (state.cloakPickup && state.cloakPickup.active) {
+          dom.valStealth.textContent = 'On Map';
+          dom.barStealth.style.width = '100%';
+        } else {
+          dom.valStealth.textContent = 'Respawning';
+          dom.barStealth.style.width = '0%';
+        }
+
+        // EMP button
+        dom.empBtn.disabled = state.phase !== 'PLAYING' || state.empCooldown > 0 || isFSM;
+        dom.empBtn.textContent = isFSM
+          ? 'EMP (BT Mode)'
+          : state.empCooldown > 0
+            ? `EMP Cooldown (${state.empCooldown}t)`
+            : 'EMP Pulse (Space)';
+
+        // Pause / Step buttons
+        dom.pauseBtn.textContent = state.phase === 'PAUSED' ? 'Resume' : 'Pause';
+        dom.pauseBtn.classList.toggle('active', state.phase === 'PAUSED');
+        dom.stepBtn.disabled = state.phase !== 'PAUSED';
+
+        // Active inspector details
+        if (isFSM) {
+          dom.inspectorTitle.textContent = 'Finite State Machine Inspector';
+          dom.activeBannerLabel.textContent = 'Current FSM State';
+          dom.activeBannerValue.textContent = state.enemy.fsmState;
+          dom.activeBannerReason.textContent = state.enemy.fsmReason;
+          dom.hudActive.textContent = state.enemy.fsmState;
+
+          const rows = dom.fsmTableBody.querySelectorAll('tr');
+          rows.forEach(tr => {
+            const matchState = tr.dataset.state === state.enemy.fsmState;
+            const matchRule = tr.dataset.rule === state.enemy.fsmRule;
+            tr.classList.toggle('is-active-row', matchState);
+            tr.classList.toggle('is-triggered-row', matchRule);
+          });
+        } else {
+          dom.inspectorTitle.textContent = 'Behaviour Tree Inspector';
+          dom.activeBannerLabel.textContent = 'Active BT Leaf Node';
+          dom.activeBannerValue.textContent = state.enemy.activeLeaf;
+          dom.activeBannerReason.textContent = state.enemy.btReason;
+          dom.hudActive.textContent = state.enemy.activeLeaf;
+          renderBehaviourTreeDOM();
+        }
+      }
+
+      function updateOverlay(customReason = '') {
+        const collected = state.coins.filter(c => c.collected).length;
+        if (state.phase === 'PLAYING' || state.phase === 'PAUSED') {
+          dom.arenaOverlay.classList.add('hidden');
+          return;
+        }
+        dom.arenaOverlay.classList.remove('hidden');
+
+        if (state.phase === 'TITLE') {
+          dom.overlayKicker.textContent = 'Ready to Deploy';
+          dom.overlayTitle.textContent = 'Collect All 12 Coins';
+          dom.overlayDesc.innerHTML = 'Move with <strong>WASD</strong> or <strong>Arrow Keys</strong>. Avoid the sentinel agent. Switch anytime between <strong>Finite State Machine</strong> and <strong>Behaviour Tree</strong> modes to observe live AI decision-making.';
+          dom.overlayStats.classList.add('hidden-panel');
+          dom.overlayStartBtn.textContent = 'Start Simulation';
+        } else if (state.phase === 'VICTORY') {
+          dom.overlayKicker.textContent = 'Mission Complete';
+          dom.overlayTitle.textContent = 'All 12 Coins Collected';
+          dom.overlayDesc.textContent = 'You successfully navigated the grid and outsmarted the sentinel agent.';
+          dom.overlayStats.classList.remove('hidden-panel');
+          dom.endCoins.textContent = `${collected}/${state.totalCoins}`;
+          dom.endScore.textContent = String(state.score);
+          dom.endTicks.textContent = String(state.ticks);
+          dom.overlayStartBtn.textContent = 'Play Again';
+        } else if (state.phase === 'GAME_OVER') {
+          dom.overlayKicker.textContent = 'Agent Intercepted';
+          dom.overlayTitle.textContent = 'Game Over';
+          dom.overlayDesc.textContent = customReason || 'The sentinel caught you before all coins were collected.';
+          dom.overlayStats.classList.remove('hidden-panel');
+          dom.endCoins.textContent = `${collected}/${state.totalCoins}`;
+          dom.endScore.textContent = String(state.score);
+          dom.endTicks.textContent = String(state.ticks);
+          dom.overlayStartBtn.textContent = 'Play Again';
+        }
+      }
+
+      // =========================================================================
+      // 10. EVENT WIRING & MAIN LOOP
+      // =========================================================================
+      dom.modeFsmBtn.addEventListener('click', () => {
+        if (state.aiMode === 'FSM') return;
+        state.aiMode = 'FSM';
+        state.bolts = [];
+        syncUI();
+      });
+
+      dom.modeBtBtn.addEventListener('click', () => {
+        if (state.aiMode === 'BT') return;
+        state.aiMode = 'BT';
+        // Evaluate one initial trace so tree is visible immediately
+        state.btRoot.resetTrace();
+        syncUI();
+      });
+
+      dom.pauseBtn.addEventListener('click', () => {
+        if (state.phase === 'PLAYING') {
+          state.phase = 'PAUSED';
+        } else if (state.phase === 'PAUSED') {
+          state.phase = 'PLAYING';
+        }
+        syncUI();
+      });
+
+      dom.stepBtn.addEventListener('click', () => {
+        if (state.phase === 'PAUSED') {
+          stepSimulationTick();
+        }
+      });
+
+      dom.speedBtn.addEventListener('click', () => {
+        state.speedMult = state.speedMult === 1 ? 2 : 1;
+        dom.speedBtn.textContent = `Speed: ${state.speedMult}x`;
+        dom.speedBtn.classList.toggle('active', state.speedMult === 2);
+      });
+
+      dom.soundBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        dom.soundBtn.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+        dom.soundBtn.classList.toggle('active', soundEnabled);
+      });
+
+      dom.headerRestartBtn.addEventListener('click', () => resetRun(true));
+      dom.overlayStartBtn.addEventListener('click', () => resetRun(true));
+      dom.empBtn.addEventListener('click', () => triggerEMP());
+
+      document.querySelectorAll('.dpad-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dir = btn.dataset.dir;
+          if (dir === 'up') movePlayer(0, -1);
+          if (dir === 'down') movePlayer(0, 1);
+          if (dir === 'left') movePlayer(-1, 0);
+          if (dir === 'right') movePlayer(1, 0);
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+          e.preventDefault();
+        }
+        if (state.phase === 'TITLE' && (key === 'enter' || key === ' ')) {
+          resetRun(true);
+          return;
+        }
+        if ((state.phase === 'GAME_OVER' || state.phase === 'VICTORY') && key === 'enter') {
+          resetRun(true);
+          return;
+        }
+        if (key === 'p') {
+          if (state.phase === 'PLAYING') state.phase = 'PAUSED';
+          else if (state.phase === 'PAUSED') state.phase = 'PLAYING';
+          syncUI();
+          return;
+        }
+        if (state.phase !== 'PLAYING') return;
+
+        if (key === 'arrowup' || key === 'w') movePlayer(0, -1);
+        else if (key === 'arrowdown' || key === 's') movePlayer(0, 1);
+        else if (key === 'arrowleft' || key === 'a') movePlayer(-1, 0);
+        else if (key === 'arrowright' || key === 'd') movePlayer(1, 0);
+        else if (key === ' ') triggerEMP();
+      });
+
+      // Fixed-step AI tick loop + 60fps canvas animation loop
+      let lastFrame = performance.now();
+      let aiAccumulator = 0;
+
+      function frame(now) {
+        const dt = Math.min(0.1, (now - lastFrame) / 1000);
+        lastFrame = now;
+
+        if (state.empWaveTimer > 0) {
+          state.empWaveTimer = Math.max(0, state.empWaveTimer - dt);
+        }
+
+        if (state.phase === 'PLAYING') {
+          const tickInterval = (state.aiMode === 'FSM' && state.enemy.fsmState === 'CHASE')
+            ? 0.32 / state.speedMult
+            : 0.42 / state.speedMult;
+          aiAccumulator += dt;
+          if (aiAccumulator >= tickInterval) {
+            aiAccumulator -= tickInterval;
+            stepSimulationTick();
+          }
+        }
+
+        renderCanvas(now);
+        requestAnimationFrame(frame);
+      }
+
+      // Initialize
+      resetRun(false);
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
