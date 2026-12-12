@@ -1,0 +1,1146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plus Tic-Tac-Toe</title>
+    <meta
+      name="description"
+      content="A 4x4 plus-shaped Tic-Tac-Toe twist with Reverse Mode and live Minimax vs. Alpha-Beta pruning node comparison."
+    />
+    <meta property="og:title" content="Plus Tic-Tac-Toe" />
+    <meta
+      property="og:description"
+      content="A 4x4 plus-shaped Tic-Tac-Toe twist with Reverse Mode and live Minimax vs. Alpha-Beta pruning node comparison."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-canvas: #f3f5f8;
+        --bg-surface: #ffffff;
+        --bg-subtle: #e9edf3;
+        --border-hairline: #dde3ec;
+        --border-strong: #c5cedc;
+        --text-primary: #0f172a;
+        --text-secondary: #475569;
+        --text-muted: #64748b;
+        --accent-o: #2563eb;
+        --accent-o-soft: rgba(37, 99, 235, 0.1);
+        --accent-x: #dc2626;
+        --accent-x-soft: rgba(220, 38, 38, 0.1);
+        --accent-win: #059669;
+        --accent-win-soft: rgba(5, 150, 105, 0.12);
+        --accent-warn: #b45309;
+        --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.04);
+        --shadow-tile: 0 1px 2px rgba(15, 23, 42, 0.05);
+        --font-sans: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.5;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 20px;
+      }
+
+      .page-shell {
+        width: 100%;
+        max-width: 920px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px 24px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .header-title {
+        margin: 0;
+        font-size: clamp(1.65rem, 3vw, 2.15rem);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: var(--text-primary);
+        text-wrap: balance;
+      }
+
+      .header-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.92rem;
+        color: var(--text-secondary);
+      }
+
+      .sep {
+        color: var(--text-muted);
+        user-select: none;
+      }
+
+      .mark-o-text {
+        color: var(--accent-o);
+        font-weight: 700;
+      }
+
+      .mark-x-text {
+        color: var(--accent-x);
+        font-weight: 700;
+      }
+
+      .arena {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: 32px;
+        align-items: start;
+      }
+
+      .board-section {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 16px;
+        padding: 28px 24px;
+        box-shadow: var(--shadow-card);
+      }
+
+      .status-bar {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 32px;
+      }
+
+      .status-text {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .status-text.is-win {
+        color: var(--accent-win);
+      }
+
+      .status-text.is-loss {
+        color: var(--accent-x);
+      }
+
+      .status-text.is-ai {
+        color: var(--text-secondary);
+      }
+
+      .score-inline {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .plus-board {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(64px, 84px));
+        grid-template-rows: repeat(4, minmax(64px, 84px));
+        gap: 10px;
+        padding: 12px;
+        background: var(--bg-subtle);
+        border-radius: 16px;
+        border: 1px solid var(--border-hairline);
+      }
+
+      .corner-void {
+        pointer-events: none;
+        visibility: hidden;
+      }
+
+      .cell {
+        appearance: none;
+        position: relative;
+        width: 100%;
+        height: 100%;
+        min-width: 64px;
+        min-height: 64px;
+        border: 1px solid var(--border-hairline);
+        border-radius: 11px;
+        background: var(--bg-surface);
+        box-shadow: var(--shadow-tile);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 150ms ease,
+          background-color 150ms ease;
+      }
+
+      .cell:hover:not(:disabled) {
+        border-color: var(--accent-o);
+        transform: translateY(-1px);
+      }
+
+      .cell:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+
+      .cell:focus-visible {
+        outline: 2px solid var(--accent-o);
+        outline-offset: 2px;
+      }
+
+      .cell:disabled {
+        cursor: default;
+      }
+
+      .cell[data-mark='O'] {
+        border-color: rgba(37, 99, 235, 0.25);
+        background: var(--bg-surface);
+      }
+
+      .cell[data-mark='X'] {
+        border-color: rgba(220, 38, 38, 0.25);
+        background: var(--bg-surface);
+      }
+
+      .cell.is-line-win {
+        background: var(--accent-win-soft);
+        border-color: var(--accent-win);
+        box-shadow: 0 0 0 1px var(--accent-win);
+      }
+
+      .cell.is-line-lose {
+        background: var(--accent-x-soft);
+        border-color: var(--accent-x);
+        box-shadow: 0 0 0 1px var(--accent-x);
+      }
+
+      .cell.is-last-ai::after {
+        content: '';
+        position: absolute;
+        bottom: 6px;
+        right: 6px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--accent-x);
+        opacity: 0.45;
+      }
+
+      .cell-ghost {
+        opacity: 0;
+        transition: opacity 120ms ease;
+        pointer-events: none;
+      }
+
+      .cell:hover:not(:disabled) .cell-ghost {
+        opacity: 0.24;
+      }
+
+      .mark-svg {
+        width: 52%;
+        height: 52%;
+        display: block;
+      }
+
+      .mark-enter {
+        animation: pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes pop-in {
+        from {
+          opacity: 0;
+          transform: scale(0.78);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+
+      .controls-row {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border-hairline);
+      }
+
+      .reverse-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        cursor: pointer;
+        user-select: none;
+        font-size: 0.94rem;
+        font-weight: 500;
+        color: var(--text-primary);
+      }
+
+      .reverse-toggle input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: var(--accent-o);
+        cursor: pointer;
+      }
+
+      .reverse-hint {
+        color: var(--text-muted);
+        font-weight: 400;
+        font-size: 0.85rem;
+      }
+
+      .btn-primary {
+        appearance: none;
+        border: 1px solid var(--text-primary);
+        background: var(--text-primary);
+        color: #ffffff;
+        font-family: var(--font-sans);
+        font-size: 0.9rem;
+        font-weight: 600;
+        padding: 10px 18px;
+        min-height: 40px;
+        border-radius: 9px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: opacity 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .btn-primary:hover {
+        opacity: 0.9;
+      }
+
+      .btn-primary:active {
+        transform: scale(0.98);
+      }
+
+      .btn-primary:focus-visible {
+        outline: 2px solid var(--accent-o);
+        outline-offset: 2px;
+      }
+
+      .stats-box {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 14px;
+        padding: 18px 18px 16px;
+        box-shadow: var(--shadow-card);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .stats-header {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .stats-title {
+        margin: 0;
+        font-size: 0.98rem;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .stats-sub {
+        margin: 0;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .stat-item {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .stat-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .stat-label {
+        font-size: 0.86rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+      }
+
+      .stat-value {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.94rem;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .bar-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--bg-subtle);
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 3px;
+        transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .bar-fill.minimax {
+        background: #64748b;
+      }
+
+      .bar-fill.alphabeta {
+        background: var(--accent-o);
+      }
+
+      .stats-footer {
+        padding-top: 12px;
+        border-top: 1px solid var(--border-hairline);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .savings-line {
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      .rules-note {
+        margin: 0;
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        line-height: 1.5;
+      }
+
+      @media (max-width: 780px) {
+        .arena {
+          grid-template-columns: 1fr;
+          gap: 20px;
+        }
+
+        .board-section {
+          padding: 20px 16px;
+        }
+
+        .plus-board {
+          grid-template-columns: repeat(4, minmax(56px, 74px));
+          grid-template-rows: repeat(4, minmax(56px, 74px));
+          gap: 8px;
+          padding: 10px;
+        }
+
+        .cell {
+          min-width: 56px;
+          min-height: 56px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .cell,
+        .mark-enter,
+        .bar-fill,
+        .btn-primary {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="header">
+        <h1 class="header-title">Plus Tic-Tac-Toe</h1>
+        <div class="header-meta">
+          <span>12-cell cross board</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>You play <span class="mark-o-text">O</span></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>AI plays <span class="mark-x-text">X</span></span>
+        </div>
+      </header>
+
+      <div class="arena">
+        <section class="board-section" aria-label="Game board">
+          <div class="status-bar">
+            <p id="status-text" class="status-text" aria-live="polite">Your turn (O)</p>
+            <div id="score-inline" class="score-inline">You 0 · Draws 0 · AI 0</div>
+          </div>
+
+          <div id="board" class="plus-board" role="grid" aria-label="4 by 4 plus-shaped game board"></div>
+
+          <div class="controls-row">
+            <label class="reverse-toggle" for="reverse-mode">
+              <input type="checkbox" id="reverse-mode" />
+              <span>Reverse Mode <span class="reverse-hint">(3 in a row loses)</span></span>
+            </label>
+            <button type="button" id="new-game-btn" class="btn-primary">New Game</button>
+          </div>
+        </section>
+
+        <aside class="stats-box" aria-label="AI node comparison">
+          <div class="stats-header">
+            <h2 class="stats-title">AI Search Nodes</h2>
+            <p id="stats-sub" class="stats-sub">Waiting for AI's first move</p>
+          </div>
+
+          <div class="stat-list">
+            <div class="stat-item">
+              <div class="stat-row">
+                <span class="stat-label">Minimax</span>
+                <span id="minimax-count" class="stat-value">0</span>
+              </div>
+              <div class="bar-track" aria-hidden="true">
+                <div id="minimax-bar" class="bar-fill minimax"></div>
+              </div>
+            </div>
+
+            <div class="stat-item">
+              <div class="stat-row">
+                <span class="stat-label">Alpha-Beta</span>
+                <span id="alphabeta-count" class="stat-value">0</span>
+              </div>
+              <div class="bar-track" aria-hidden="true">
+                <div id="alphabeta-bar" class="bar-fill alphabeta"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-footer">
+            <span id="savings-line" class="savings-line">Pruning savings: —</span>
+            <span id="totals-line">Game total: 0 vs 0</span>
+          </div>
+
+          <p id="rules-note" class="rules-note">
+            Get 3 in a row horizontally, vertically, or diagonally to win. Corners are removed.
+          </p>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // 12 valid cells mapped into a 4x4 grid (corners 0,0 / 0,3 / 3,0 / 3,3 omitted)
+        const CELLS = [
+          { index: 0, row: 0, col: 1 },
+          { index: 1, row: 0, col: 2 },
+          { index: 2, row: 1, col: 0 },
+          { index: 3, row: 1, col: 1 },
+          { index: 4, row: 1, col: 2 },
+          { index: 5, row: 1, col: 3 },
+          { index: 6, row: 2, col: 0 },
+          { index: 7, row: 2, col: 1 },
+          { index: 8, row: 2, col: 2 },
+          { index: 9, row: 2, col: 3 },
+          { index: 10, row: 3, col: 1 },
+          { index: 11, row: 3, col: 2 }
+        ];
+
+        // All 12 collinear 3-in-a-row winning lines on the plus-shaped board
+        const LINES = [
+          // Horizontal
+          [2, 3, 4],
+          [3, 4, 5],
+          [6, 7, 8],
+          [7, 8, 9],
+          // Vertical
+          [0, 3, 7],
+          [3, 7, 10],
+          [1, 4, 8],
+          [4, 8, 11],
+          // Diagonal
+          [0, 4, 9],
+          [2, 7, 11],
+          [1, 3, 6],
+          [5, 8, 10]
+        ];
+
+        const CENTER_INDICES = [3, 4, 7, 8];
+        // Center-first ordering maximizes Alpha-Beta cutoffs while remaining identical for both searches
+        const MOVE_ORDER = [3, 4, 7, 8, 0, 1, 2, 5, 6, 9, 10, 11];
+
+        const HUMAN = 'O';
+        const AI = 'X';
+
+        let board = Array(12).fill(null);
+        let reverseMode = false;
+        let gameOver = false;
+        let isAiThinking = false;
+        let lastAiMove = -1;
+        let winningLine = null;
+        let aiTimerId = null;
+
+        let scores = { human: 0, draws: 0, ai: 0 };
+        let totals = { minimax: 0, alphabeta: 0 };
+
+        const boardEl = document.getElementById('board');
+        const statusEl = document.getElementById('status-text');
+        const scoreInlineEl = document.getElementById('score-inline');
+        const reverseCheckbox = document.getElementById('reverse-mode');
+        const newGameBtn = document.getElementById('new-game-btn');
+
+        const statsSubEl = document.getElementById('stats-sub');
+        const minimaxCountEl = document.getElementById('minimax-count');
+        const alphabetaCountEl = document.getElementById('alphabeta-count');
+        const minimaxBarEl = document.getElementById('minimax-bar');
+        const alphabetaBarEl = document.getElementById('alphabeta-bar');
+        const savingsLineEl = document.getElementById('savings-line');
+        const totalsLineEl = document.getElementById('totals-line');
+        const rulesNoteEl = document.getElementById('rules-note');
+
+        const cellButtons = [];
+
+        function createSvgMark(player, isGhost) {
+          const ns = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('viewBox', '0 0 48 48');
+          svg.setAttribute('aria-hidden', 'true');
+          svg.classList.add('mark-svg');
+          if (isGhost) {
+            svg.classList.add('cell-ghost');
+          } else {
+            svg.classList.add('mark-enter');
+          }
+
+          if (player === 'O') {
+            const circle = document.createElementNS(ns, 'circle');
+            circle.setAttribute('cx', '24');
+            circle.setAttribute('cy', '24');
+            circle.setAttribute('r', '14.5');
+            circle.setAttribute('fill', 'none');
+            circle.setAttribute('stroke', '#2563eb');
+            circle.setAttribute('stroke-width', '5');
+            svg.appendChild(circle);
+          } else {
+            const l1 = document.createElementNS(ns, 'line');
+            l1.setAttribute('x1', '12');
+            l1.setAttribute('y1', '12');
+            l1.setAttribute('x2', '36');
+            l1.setAttribute('y2', '36');
+            l1.setAttribute('stroke', '#dc2626');
+            l1.setAttribute('stroke-width', '5');
+            l1.setAttribute('stroke-linecap', 'round');
+
+            const l2 = document.createElementNS(ns, 'line');
+            l2.setAttribute('x1', '36');
+            l2.setAttribute('y1', '12');
+            l2.setAttribute('x2', '12');
+            l2.setAttribute('y2', '36');
+            l2.setAttribute('stroke', '#dc2626');
+            l2.setAttribute('stroke-width', '5');
+            l2.setAttribute('stroke-linecap', 'round');
+
+            svg.appendChild(l1);
+            svg.appendChild(l2);
+          }
+
+          return svg;
+        }
+
+        function buildBoardDom() {
+          boardEl.innerHTML = '';
+          cellButtons.length = 0;
+
+          const cellMap = new Map();
+          CELLS.forEach(function (c) {
+            cellMap.set(c.row + ',' + c.col, c);
+          });
+
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+              const cellDef = cellMap.get(r + ',' + c);
+              if (!cellDef) {
+                const spacer = document.createElement('div');
+                spacer.className = 'corner-void';
+                spacer.setAttribute('aria-hidden', 'true');
+                boardEl.appendChild(spacer);
+              } else {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'cell';
+                btn.dataset.index = String(cellDef.index);
+                btn.addEventListener('click', function () {
+                  handleCellClick(cellDef.index);
+                });
+                boardEl.appendChild(btn);
+                cellButtons[cellDef.index] = btn;
+              }
+            }
+          }
+        }
+
+        function findThreeInARow(state) {
+          for (let i = 0; i < LINES.length; i++) {
+            const [a, b, c] = LINES[i];
+            if (state[a] && state[a] === state[b] && state[a] === state[c]) {
+              return { player: state[a], line: LINES[i] };
+            }
+          }
+          return null;
+        }
+
+        function isBoardFull(state) {
+          for (let i = 0; i < 12; i++) {
+            if (state[i] === null) return false;
+          }
+          return true;
+        }
+
+        function countEmpty(state) {
+          let count = 0;
+          for (let i = 0; i < 12; i++) {
+            if (state[i] === null) count++;
+          }
+          return count;
+        }
+
+        function evaluateBoard(state, isReverse) {
+          let score = 0;
+
+          for (let i = 0; i < LINES.length; i++) {
+            const [a, b, c] = LINES[i];
+            let xCount = 0;
+            let oCount = 0;
+            if (state[a] === AI) xCount++;
+            else if (state[a] === HUMAN) oCount++;
+            if (state[b] === AI) xCount++;
+            else if (state[b] === HUMAN) oCount++;
+            if (state[c] === AI) xCount++;
+            else if (state[c] === HUMAN) oCount++;
+
+            if (xCount > 0 && oCount > 0) continue;
+
+            if (!isReverse) {
+              if (xCount === 2) score += 12;
+              else if (xCount === 1) score += 2;
+              else if (oCount === 2) score -= 14;
+              else if (oCount === 1) score -= 2;
+            } else {
+              if (xCount === 2) score -= 10;
+              else if (xCount === 1) score -= 1;
+              else if (oCount === 2) score += 10;
+              else if (oCount === 1) score += 1;
+            }
+          }
+
+          for (let i = 0; i < CENTER_INDICES.length; i++) {
+            const idx = CENTER_INDICES[i];
+            if (state[idx] === AI) score += isReverse ? -1 : 1;
+            else if (state[idx] === HUMAN) score += isReverse ? 1 : -1;
+          }
+
+          return score;
+        }
+
+        function getTerminalScore(lineResult, depth, isReverse) {
+          if (!isReverse) {
+            return lineResult.player === AI ? 1000 - depth : -1000 + depth;
+          }
+          // Reverse mode: completing 3 in a row loses
+          return lineResult.player === AI ? -1000 + depth : 1000 - depth;
+        }
+
+        function minimax(state, depth, maxDepth, isMaximizing, isReverse, stats) {
+          stats.nodes++;
+
+          const lineResult = findThreeInARow(state);
+          if (lineResult) {
+            return getTerminalScore(lineResult, depth, isReverse);
+          }
+          if (isBoardFull(state)) {
+            return 0;
+          }
+          if (depth >= maxDepth) {
+            return evaluateBoard(state, isReverse);
+          }
+
+          if (isMaximizing) {
+            let best = -Infinity;
+            for (let i = 0; i < MOVE_ORDER.length; i++) {
+              const idx = MOVE_ORDER[i];
+              if (state[idx] !== null) continue;
+              state[idx] = AI;
+              const val = minimax(state, depth + 1, maxDepth, false, isReverse, stats);
+              state[idx] = null;
+              if (val > best) best = val;
+            }
+            return best;
+          } else {
+            let best = Infinity;
+            for (let i = 0; i < MOVE_ORDER.length; i++) {
+              const idx = MOVE_ORDER[i];
+              if (state[idx] !== null) continue;
+              state[idx] = HUMAN;
+              const val = minimax(state, depth + 1, maxDepth, true, isReverse, stats);
+              state[idx] = null;
+              if (val < best) best = val;
+            }
+            return best;
+          }
+        }
+
+        function alphabeta(state, depth, maxDepth, alpha, beta, isMaximizing, isReverse, stats) {
+          stats.nodes++;
+
+          const lineResult = findThreeInARow(state);
+          if (lineResult) {
+            return getTerminalScore(lineResult, depth, isReverse);
+          }
+          if (isBoardFull(state)) {
+            return 0;
+          }
+          if (depth >= maxDepth) {
+            return evaluateBoard(state, isReverse);
+          }
+
+          if (isMaximizing) {
+            let best = -Infinity;
+            for (let i = 0; i < MOVE_ORDER.length; i++) {
+              const idx = MOVE_ORDER[i];
+              if (state[idx] !== null) continue;
+              state[idx] = AI;
+              const val = alphabeta(state, depth + 1, maxDepth, alpha, beta, false, isReverse, stats);
+              state[idx] = null;
+              if (val > best) best = val;
+              if (best > alpha) alpha = best;
+              if (beta <= alpha) break;
+            }
+            return best;
+          } else {
+            let best = Infinity;
+            for (let i = 0; i < MOVE_ORDER.length; i++) {
+              const idx = MOVE_ORDER[i];
+              if (state[idx] !== null) continue;
+              state[idx] = HUMAN;
+              const val = alphabeta(state, depth + 1, maxDepth, alpha, beta, true, isReverse, stats);
+              state[idx] = null;
+              if (val < best) best = val;
+              if (best < beta) beta = best;
+              if (beta <= alpha) break;
+            }
+            return best;
+          }
+        }
+
+        function computeBestAiMove() {
+          const empty = countEmpty(board);
+          // Depth cap keeps early moves instant (~10ms) while solving endgames completely
+          const maxDepth = empty <= 7 ? empty : 5;
+
+          const mmStats = { nodes: 1 };
+          let mmBestScore = -Infinity;
+          let mmBestMove = -1;
+          const mmBoard = board.slice();
+
+          for (let i = 0; i < MOVE_ORDER.length; i++) {
+            const idx = MOVE_ORDER[i];
+            if (mmBoard[idx] !== null) continue;
+            mmBoard[idx] = AI;
+            const score = minimax(mmBoard, 1, maxDepth, false, reverseMode, mmStats);
+            mmBoard[idx] = null;
+            if (score > mmBestScore) {
+              mmBestScore = score;
+              mmBestMove = idx;
+            }
+          }
+
+          const abStats = { nodes: 1 };
+          let abBestScore = -Infinity;
+          let abBestMove = -1;
+          let alpha = -Infinity;
+          const beta = Infinity;
+          const abBoard = board.slice();
+
+          for (let i = 0; i < MOVE_ORDER.length; i++) {
+            const idx = MOVE_ORDER[i];
+            if (abBoard[idx] !== null) continue;
+            abBoard[idx] = AI;
+            const score = alphabeta(abBoard, 1, maxDepth, alpha, beta, false, reverseMode, abStats);
+            abBoard[idx] = null;
+            if (score > abBestScore) {
+              abBestScore = score;
+              abBestMove = idx;
+            }
+            if (abBestScore > alpha) {
+              alpha = abBestScore;
+            }
+          }
+
+          return {
+            move: abBestMove !== -1 ? abBestMove : mmBestMove,
+            depthLimit: maxDepth,
+            minimaxNodes: mmStats.nodes,
+            alphaBetaNodes: abStats.nodes
+          };
+        }
+
+        function updateStatsBox(result) {
+          if (!result) {
+            statsSubEl.textContent = "Waiting for AI's first move";
+            minimaxCountEl.textContent = '0';
+            alphabetaCountEl.textContent = '0';
+            minimaxBarEl.style.width = '0%';
+            alphabetaBarEl.style.width = '0%';
+            savingsLineEl.textContent = 'Pruning savings: —';
+            totalsLineEl.textContent =
+              'Game total: ' +
+              totals.minimax.toLocaleString() +
+              ' vs ' +
+              totals.alphabeta.toLocaleString();
+            return;
+          }
+
+          totals.minimax += result.minimaxNodes;
+          totals.alphabeta += result.alphaBetaNodes;
+
+          statsSubEl.textContent = 'Last AI move · Depth ' + result.depthLimit;
+          minimaxCountEl.textContent = result.minimaxNodes.toLocaleString();
+          alphabetaCountEl.textContent = result.alphaBetaNodes.toLocaleString();
+
+          const maxVal = Math.max(result.minimaxNodes, result.alphaBetaNodes, 1);
+          minimaxBarEl.style.width = ((result.minimaxNodes / maxVal) * 100).toFixed(1) + '%';
+          alphabetaBarEl.style.width =
+            Math.max(2, (result.alphaBetaNodes / maxVal) * 100).toFixed(1) + '%';
+
+          const savedPct =
+            result.minimaxNodes > 0
+              ? (((result.minimaxNodes - result.alphaBetaNodes) / result.minimaxNodes) * 100).toFixed(1)
+              : '0.0';
+          savingsLineEl.textContent = 'Pruning savings: ' + savedPct + '% fewer nodes';
+          totalsLineEl.textContent =
+            'Game total: ' +
+            totals.minimax.toLocaleString() +
+            ' vs ' +
+            totals.alphabeta.toLocaleString();
+        }
+
+        function renderBoard(animatedIndex) {
+          for (let i = 0; i < CELLS.length; i++) {
+            const btn = cellButtons[i];
+            const cell = CELLS[i];
+            const mark = board[i];
+
+            btn.classList.remove('is-line-win', 'is-line-lose', 'is-last-ai');
+            if (mark) {
+              btn.dataset.mark = mark;
+            } else {
+              delete btn.dataset.mark;
+            }
+
+            if (winningLine && winningLine.line.indexOf(i) !== -1) {
+              const humanWon = reverseMode
+                ? winningLine.player === AI
+                : winningLine.player === HUMAN;
+              btn.classList.add(humanWon ? 'is-line-win' : 'is-line-lose');
+            }
+
+            if (i === lastAiMove && !gameOver) {
+              btn.classList.add('is-last-ai');
+            }
+
+            btn.disabled = gameOver || isAiThinking || mark !== null;
+            btn.setAttribute(
+              'aria-label',
+              'Row ' + (cell.row + 1) + ', Column ' + (cell.col + 1) + ', ' + (mark || 'empty')
+            );
+
+            // Re-render SVG cleanly when cell state changes or needs ghost preview
+            const existingMark = btn.getAttribute('data-rendered-mark') || '';
+            const targetMark = mark || '';
+            if (existingMark !== targetMark || (animatedIndex === i && mark)) {
+              btn.innerHTML = '';
+              if (mark) {
+                btn.appendChild(createSvgMark(mark, false));
+              } else {
+                btn.appendChild(createSvgMark(HUMAN, true));
+              }
+              btn.setAttribute('data-rendered-mark', targetMark);
+            } else if (!mark && btn.children.length === 0) {
+              btn.appendChild(createSvgMark(HUMAN, true));
+            }
+          }
+        }
+
+        function updateScoreInline() {
+          scoreInlineEl.textContent =
+            'You ' + scores.human + ' · Draws ' + scores.draws + ' · AI ' + scores.ai;
+        }
+
+        function setStatus(text, styleClass) {
+          statusEl.textContent = text;
+          statusEl.className = 'status-text' + (styleClass ? ' ' + styleClass : '');
+        }
+
+        function checkAndApplyOutcome() {
+          const lineResult = findThreeInARow(board);
+          if (lineResult) {
+            gameOver = true;
+            winningLine = lineResult;
+
+            if (!reverseMode) {
+              if (lineResult.player === HUMAN) {
+                scores.human++;
+                setStatus('You win! 3 O’s in a row.', 'is-win');
+              } else {
+                scores.ai++;
+                setStatus('AI wins! 3 X’s in a row.', 'is-loss');
+              }
+            } else {
+              if (lineResult.player === HUMAN) {
+                scores.ai++;
+                setStatus('AI wins! You made 3 in a row (Reverse Mode).', 'is-loss');
+              } else {
+                scores.human++;
+                setStatus('You win! AI made 3 in a row (Reverse Mode).', 'is-win');
+              }
+            }
+
+            updateScoreInline();
+            return true;
+          }
+
+          if (isBoardFull(board)) {
+            gameOver = true;
+            scores.draws++;
+            setStatus('Draw — all 12 squares filled.', '');
+            updateScoreInline();
+            return true;
+          }
+
+          return false;
+        }
+
+        function handleCellClick(index) {
+          if (gameOver || isAiThinking || board[index] !== null) return;
+
+          board[index] = HUMAN;
+          lastAiMove = -1;
+          renderBoard(index);
+
+          if (checkAndApplyOutcome()) {
+            renderBoard(-1);
+            return;
+          }
+
+          isAiThinking = true;
+          setStatus('AI is thinking (X)...', 'is-ai');
+          renderBoard(-1);
+
+          aiTimerId = window.setTimeout(function () {
+            aiTimerId = null;
+            const searchResult = computeBestAiMove();
+            updateStatsBox(searchResult);
+
+            if (searchResult.move !== -1) {
+              board[searchResult.move] = AI;
+              lastAiMove = searchResult.move;
+            }
+
+            isAiThinking = false;
+            if (!checkAndApplyOutcome()) {
+              setStatus('Your turn (O)', '');
+            }
+            renderBoard(searchResult.move);
+          }, 220);
+        }
+
+        function resetGame() {
+          if (aiTimerId !== null) {
+            window.clearTimeout(aiTimerId);
+            aiTimerId = null;
+          }
+          board = Array(12).fill(null);
+          gameOver = false;
+          isAiThinking = false;
+          lastAiMove = -1;
+          winningLine = null;
+          totals = { minimax: 0, alphabeta: 0 };
+
+          for (let i = 0; i < cellButtons.length; i++) {
+            cellButtons[i].removeAttribute('data-rendered-mark');
+            cellButtons[i].innerHTML = '';
+          }
+
+          setStatus('Your turn (O)', '');
+          updateStatsBox(null);
+          renderBoard(-1);
+        }
+
+        reverseCheckbox.addEventListener('change', function () {
+          reverseMode = reverseCheckbox.checked;
+          rulesNoteEl.textContent = reverseMode
+            ? 'Reverse Mode active: getting 3 in a row makes you lose. Corners are removed.'
+            : 'Get 3 in a row horizontally, vertically, or diagonally to win. Corners are removed.';
+          resetGame();
+        });
+
+        newGameBtn.addEventListener('click', resetGame);
+
+        buildBoardDom();
+        updateScoreInline();
+        resetGame();
+      })();
+    </script>
+  </body>
+</html>
