@@ -3,45 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Plus Tic-Tac-Toe</title>
+    <title>Crewmate vs Impostor Tic-Tac-Toe</title>
     <meta
       name="description"
-      content="A 4x4 plus-shaped Tic-Tac-Toe twist with Reverse Mode and live Minimax vs. Alpha-Beta pruning node comparison."
+      content="An Among Us themed plus-shaped Tic-Tac-Toe game with Sabotage Mode and a live Minimax vs. Alpha-Beta pruning comparison."
     />
-    <meta property="og:title" content="Plus Tic-Tac-Toe" />
+    <meta property="og:title" content="Crewmate vs Impostor Tic-Tac-Toe" />
     <meta
       property="og:description"
-      content="A 4x4 plus-shaped Tic-Tac-Toe twist with Reverse Mode and live Minimax vs. Alpha-Beta pruning node comparison."
+      content="An Among Us themed plus-shaped Tic-Tac-Toe game with Sabotage Mode and a live Minimax vs. Alpha-Beta pruning comparison."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
     <style>
       :root {
-        --bg-canvas: #f3f5f8;
-        --bg-surface: #ffffff;
-        --bg-subtle: #e9edf3;
-        --border-hairline: #dde3ec;
-        --border-strong: #c5cedc;
-        --text-primary: #0f172a;
-        --text-secondary: #475569;
-        --text-muted: #64748b;
-        --accent-o: #2563eb;
-        --accent-o-soft: rgba(37, 99, 235, 0.1);
-        --accent-x: #dc2626;
-        --accent-x-soft: rgba(220, 38, 38, 0.1);
-        --accent-win: #059669;
-        --accent-win-soft: rgba(5, 150, 105, 0.12);
-        --accent-warn: #b45309;
-        --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.04);
-        --shadow-tile: 0 1px 2px rgba(15, 23, 42, 0.05);
-        --font-sans: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+        --bg-deep: #0b0f17;
+        --bg-hull: #111824;
+        --panel: #151e2c;
+        --panel-border: #263247;
+        --deck-floor: #1a2435;
+        --deck-tile: #202c40;
+        --deck-tile-hover: #283750;
+        --deck-tile-border: #32435f;
+        --corner-cut: #0d131e;
+        --corner-trim: #1d2738;
+        --text: #eef3fa;
+        --text-muted: #93a3ba;
+        --cyan: #2fd6e3;
+        --cyan-soft: rgba(47, 214, 227, 0.16);
+        --cyan-ring: rgba(47, 214, 227, 0.55);
+        --red: #f04444;
+        --red-soft: rgba(240, 68, 68, 0.16);
+        --red-ring: rgba(240, 68, 68, 0.55);
+        --amber: #f5b942;
+        --font-sans: "Outfit", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
       }
 
       *,
@@ -52,30 +48,55 @@
 
       html,
       body {
+        height: 100%;
         margin: 0;
-        padding: 0;
-        min-height: 100%;
-        background-color: var(--bg-canvas);
-        color: var(--text-primary);
-        font-family: var(--font-sans);
-        -webkit-font-smoothing: antialiased;
-        line-height: 1.5;
       }
 
       body {
+        font-family: var(--font-sans);
+        color: var(--text);
+        background-color: var(--bg-deep);
+        background-image:
+          /* Subtle overhead spaceship hallway strip light */
+          radial-gradient(ellipse 68% 42% at 50% 0%, rgba(114, 152, 204, 0.14), transparent 72%),
+          /* Subtle deck corridor ambient glow */
+          radial-gradient(circle at 28% 54%, rgba(47, 214, 227, 0.06), transparent 46%),
+          radial-gradient(circle at 76% 62%, rgba(240, 68, 68, 0.05), transparent 44%),
+          /* Subtle bulkhead seams */
+          linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+        background-size: auto, auto, auto, 96px 96px, 96px 96px;
         display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 32px 20px;
+        min-height: 100vh;
+        padding: 24px 16px;
+        -webkit-font-smoothing: antialiased;
       }
 
-      .page-shell {
+      /* Faint stars visible outside hallway viewport edges */
+      .stars {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          radial-gradient(1.5px 1.5px at 8% 14%, rgba(226, 238, 255, 0.45), transparent),
+          radial-gradient(1px 1px at 22% 82%, rgba(226, 238, 255, 0.3), transparent),
+          radial-gradient(1.5px 1.5px at 87% 19%, rgba(226, 238, 255, 0.42), transparent),
+          radial-gradient(1px 1px at 92% 76%, rgba(226, 238, 255, 0.28), transparent),
+          radial-gradient(1px 1px at 14% 48%, rgba(226, 238, 255, 0.22), transparent),
+          radial-gradient(1.5px 1.5px at 78% 88%, rgba(226, 238, 255, 0.32), transparent),
+          radial-gradient(1px 1px at 62% 8%, rgba(226, 238, 255, 0.35), transparent),
+          radial-gradient(1px 1px at 38% 93%, rgba(226, 238, 255, 0.25), transparent);
+      }
+
+      .app {
+        position: relative;
         width: 100%;
-        max-width: 920px;
+        max-width: 860px;
         display: flex;
         flex-direction: column;
-        gap: 28px;
+        gap: 20px;
       }
 
       .header {
@@ -83,137 +104,168 @@
         flex-wrap: wrap;
         align-items: baseline;
         justify-content: space-between;
-        gap: 12px 24px;
-        padding-bottom: 18px;
-        border-bottom: 1px solid var(--border-hairline);
+        gap: 8px 24px;
+        padding: 0 4px;
       }
 
-      .header-title {
+      .title {
         margin: 0;
-        font-size: clamp(1.65rem, 3vw, 2.15rem);
+        font-size: clamp(1.45rem, 2.8vw, 1.95rem);
         font-weight: 700;
-        letter-spacing: -0.025em;
-        color: var(--text-primary);
-        text-wrap: balance;
+        letter-spacing: -0.02em;
+        color: var(--text);
+        line-height: 1.15;
       }
 
-      .header-meta {
+      .legend {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
-        font-size: 0.92rem;
-        color: var(--text-secondary);
-      }
-
-      .sep {
+        gap: 10px;
+        font-size: 0.9rem;
         color: var(--text-muted);
-        user-select: none;
-      }
-
-      .mark-o-text {
-        color: var(--accent-o);
-        font-weight: 700;
-      }
-
-      .mark-x-text {
-        color: var(--accent-x);
-        font-weight: 700;
-      }
-
-      .arena {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 280px;
-        gap: 32px;
-        align-items: start;
-      }
-
-      .board-section {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 20px;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-hairline);
-        border-radius: 16px;
-        padding: 28px 24px;
-        box-shadow: var(--shadow-card);
-      }
-
-      .status-bar {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        min-height: 32px;
-      }
-
-      .status-text {
-        margin: 0;
-        font-size: 1.05rem;
-        font-weight: 600;
-        color: var(--text-primary);
-      }
-
-      .status-text.is-win {
-        color: var(--accent-win);
-      }
-
-      .status-text.is-loss {
-        color: var(--accent-x);
-      }
-
-      .status-text.is-ai {
-        color: var(--text-secondary);
-      }
-
-      .score-inline {
-        font-size: 0.85rem;
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
 
-      .plus-board {
+      .legend strong.cyan {
+        color: var(--cyan);
+        font-weight: 600;
+      }
+
+      .legend strong.red {
+        color: var(--red);
+        font-weight: 600;
+      }
+
+      .layout {
         display: grid;
-        grid-template-columns: repeat(4, minmax(64px, 84px));
-        grid-template-rows: repeat(4, minmax(64px, 84px));
-        gap: 10px;
-        padding: 12px;
-        background: var(--bg-subtle);
-        border-radius: 16px;
-        border: 1px solid var(--border-hairline);
+        grid-template-columns: minmax(0, 1fr) 268px;
+        gap: 28px;
+        align-items: center;
       }
 
-      .corner-void {
-        pointer-events: none;
-        visibility: hidden;
+      /* Hallway deck frame around the plus-shaped board */
+      .board-stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
       }
 
-      .cell {
-        appearance: none;
-        position: relative;
-        width: 100%;
-        height: 100%;
-        min-width: 64px;
-        min-height: 64px;
-        border: 1px solid var(--border-hairline);
-        border-radius: 11px;
-        background: var(--bg-surface);
-        box-shadow: var(--shadow-tile);
-        cursor: pointer;
+      .status-line {
+        min-height: 28px;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 0;
-        transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+        gap: 8px;
+        font-size: 1rem;
+        font-weight: 600;
+        letter-spacing: 0.005em;
+        color: var(--text);
+        text-align: center;
+        transition: color 180ms ease;
+      }
+
+      .status-line.is-cyan {
+        color: var(--cyan);
+      }
+
+      .status-line.is-red {
+        color: var(--red);
+      }
+
+      .status-line.is-amber {
+        color: var(--amber);
+      }
+
+      .status-sub {
+        font-weight: 400;
+        color: var(--text-muted);
+      }
+
+      .hallway-frame {
+        position: relative;
+        width: 100%;
+        max-width: 472px;
+        aspect-ratio: 1 / 1;
+        padding: 18px;
+        border-radius: 22px;
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, transparent 18%),
+          linear-gradient(180deg, #131b28 0%, #0e141f 100%);
+        border: 1px solid var(--panel-border);
+        box-shadow:
+          0 24px 60px rgba(0, 0, 0, 0.55),
+          inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      }
+
+      /* Subtle hallway corridor wall lines behind the plus shape */
+      .board-grid {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(4, 1fr);
+        gap: 10px;
+      }
+
+      /* Removed corner bulkhead markers — visually emphasizes the + shape */
+      .corner-slot {
+        border-radius: 12px;
+        background:
+          repeating-linear-gradient(
+            -45deg,
+            rgba(255, 255, 255, 0.014) 0px,
+            rgba(255, 255, 255, 0.014) 4px,
+            transparent 4px,
+            transparent 12px
+          ),
+          var(--corner-cut);
+        border: 1px solid rgba(35, 47, 68, 0.45);
+        position: relative;
+      }
+
+      .corner-slot::after {
+        content: "";
+        position: absolute;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #232f44;
+      }
+
+      .corner-slot.tl::after { bottom: 10px; right: 10px; }
+      .corner-slot.tr::after { bottom: 10px; left: 10px; }
+      .corner-slot.bl::after { top: 10px; right: 10px; }
+      .corner-slot.br::after { top: 10px; left: 10px; }
+
+      .cell {
+        position: relative;
+        appearance: none;
+        border: 1px solid var(--deck-tile-border);
+        border-radius: 14px;
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, transparent 38%),
+          var(--deck-tile);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.06),
+          0 4px 10px rgba(0, 0, 0, 0.28);
+        cursor: pointer;
+        padding: 10%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition:
+          transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+          background-color 150ms ease,
           border-color 150ms ease,
-          background-color 150ms ease;
+          box-shadow 180ms ease;
+        outline: none;
       }
 
       .cell:hover:not(:disabled) {
-        border-color: var(--accent-o);
+        background-color: var(--deck-tile-hover);
+        border-color: rgba(47, 214, 227, 0.55);
         transform: translateY(-1px);
       }
 
@@ -222,72 +274,69 @@
       }
 
       .cell:focus-visible {
-        outline: 2px solid var(--accent-o);
-        outline-offset: 2px;
+        border-color: var(--cyan);
+        box-shadow:
+          0 0 0 3px rgba(47, 214, 227, 0.32),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08);
       }
 
       .cell:disabled {
         cursor: default;
       }
 
-      .cell[data-mark='O'] {
-        border-color: rgba(37, 99, 235, 0.25);
-        background: var(--bg-surface);
+      .cell.has-piece {
+        cursor: default;
       }
 
-      .cell[data-mark='X'] {
-        border-color: rgba(220, 38, 38, 0.25);
-        background: var(--bg-surface);
-      }
-
-      .cell.is-line-win {
-        background: var(--accent-win-soft);
-        border-color: var(--accent-win);
-        box-shadow: 0 0 0 1px var(--accent-win);
-      }
-
-      .cell.is-line-lose {
-        background: var(--accent-x-soft);
-        border-color: var(--accent-x);
-        box-shadow: 0 0 0 1px var(--accent-x);
-      }
-
-      .cell.is-last-ai::after {
-        content: '';
+      /* Subtle ghost crewmate silhouette on hover when it's player's turn */
+      .board-grid.player-turn .cell:not(.has-piece):not(:disabled):hover::before {
+        content: "";
         position: absolute;
-        bottom: 6px;
-        right: 6px;
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: var(--accent-x);
-        opacity: 0.45;
-      }
-
-      .cell-ghost {
-        opacity: 0;
-        transition: opacity 120ms ease;
+        inset: 22%;
+        border-radius: 40% 40% 24% 24%;
+        background: rgba(47, 214, 227, 0.14);
+        border: 1.5px dashed rgba(47, 214, 227, 0.45);
         pointer-events: none;
       }
 
-      .cell:hover:not(:disabled) .cell-ghost {
-        opacity: 0.24;
+      .cell.is-cyan-win {
+        background-color: #163644;
+        border-color: var(--cyan);
+        box-shadow:
+          0 0 0 1px var(--cyan),
+          0 0 24px rgba(47, 214, 227, 0.3);
       }
 
-      .mark-svg {
-        width: 52%;
-        height: 52%;
+      .cell.is-red-win {
+        background-color: #3a1d24;
+        border-color: var(--red);
+        box-shadow:
+          0 0 0 1px var(--red),
+          0 0 24px rgba(240, 68, 68, 0.3);
+      }
+
+      .cell.is-last-move:not(.is-cyan-win):not(.is-red-win) {
+        border-color: rgba(240, 68, 68, 0.55);
+      }
+
+      .cell.is-dimmed .piece {
+        opacity: 0.42;
+      }
+
+      .piece {
+        width: 100%;
+        height: 100%;
+        max-width: 72px;
+        max-height: 72px;
         display: block;
-      }
-
-      .mark-enter {
-        animation: pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
+        animation: pop-in 190ms cubic-bezier(0.16, 1, 0.3, 1);
+        transition: opacity 200ms ease;
       }
 
       @keyframes pop-in {
         from {
           opacity: 0;
-          transform: scale(0.78);
+          transform: scale(0.72);
         }
         to {
           opacity: 1;
@@ -295,436 +344,486 @@
         }
       }
 
-      .controls-row {
+      .win-overlay {
+        position: absolute;
+        inset: 0;
         width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: visible;
+      }
+
+      .win-line {
+        fill: none;
+        stroke-width: 6;
+        stroke-linecap: round;
+        opacity: 0.88;
+        animation: draw-line 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      @keyframes draw-line {
+        from {
+          opacity: 0;
+          stroke-dashoffset: 400;
+        }
+        to {
+          opacity: 0.88;
+          stroke-dashoffset: 0;
+        }
+      }
+
+      /* Single clean side box */
+      .side-panel {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 18px;
+        padding: 20px;
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        padding-top: 14px;
-        border-top: 1px solid var(--border-hairline);
+        flex-direction: column;
+        gap: 18px;
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36);
       }
 
-      .reverse-toggle {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        min-height: 40px;
-        cursor: pointer;
-        user-select: none;
-        font-size: 0.94rem;
-        font-weight: 500;
-        color: var(--text-primary);
-      }
-
-      .reverse-toggle input[type='checkbox'] {
-        width: 18px;
-        height: 18px;
+      .panel-heading {
         margin: 0;
-        accent-color: var(--accent-o);
-        cursor: pointer;
-      }
-
-      .reverse-hint {
-        color: var(--text-muted);
-        font-weight: 400;
-        font-size: 0.85rem;
-      }
-
-      .btn-primary {
-        appearance: none;
-        border: 1px solid var(--text-primary);
-        background: var(--text-primary);
-        color: #ffffff;
-        font-family: var(--font-sans);
-        font-size: 0.9rem;
+        font-size: 0.92rem;
         font-weight: 600;
-        padding: 10px 18px;
-        min-height: 40px;
-        border-radius: 9px;
-        cursor: pointer;
-        white-space: nowrap;
-        flex-shrink: 0;
-        transition: opacity 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
-      }
-
-      .btn-primary:hover {
-        opacity: 0.9;
-      }
-
-      .btn-primary:active {
-        transform: scale(0.98);
-      }
-
-      .btn-primary:focus-visible {
-        outline: 2px solid var(--accent-o);
-        outline-offset: 2px;
-      }
-
-      .stats-box {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-hairline);
-        border-radius: 14px;
-        padding: 18px 18px 16px;
-        box-shadow: var(--shadow-card);
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-
-      .stats-header {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .stats-title {
-        margin: 0;
-        font-size: 0.98rem;
-        font-weight: 700;
-        color: var(--text-primary);
-      }
-
-      .stats-sub {
-        margin: 0;
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .stat-list {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-
-      .stat-item {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-
-      .stat-row {
+        color: var(--text);
         display: flex;
         align-items: baseline;
         justify-content: space-between;
         gap: 8px;
       }
 
+      .panel-depth {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 500;
+        color: var(--text-muted);
+      }
+
+      .stats-list {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        margin: 0;
+      }
+
+      .stat-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
       .stat-label {
         font-size: 0.86rem;
-        font-weight: 500;
-        color: var(--text-secondary);
+        color: var(--text-muted);
       }
 
       .stat-value {
         font-family: var(--font-mono);
         font-variant-numeric: tabular-nums;
-        font-size: 0.94rem;
+        font-size: 0.96rem;
         font-weight: 600;
-        color: var(--text-primary);
+        color: var(--text);
+      }
+
+      .stat-value.is-saved {
+        color: var(--cyan);
       }
 
       .bar-track {
+        height: 7px;
         width: 100%;
-        height: 6px;
-        border-radius: 3px;
-        background: var(--bg-subtle);
+        border-radius: 999px;
+        background: #233046;
         overflow: hidden;
       }
 
       .bar-fill {
         height: 100%;
         width: 0%;
-        border-radius: 3px;
-        transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1);
+        border-radius: 999px;
+        background: var(--cyan);
+        transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
       }
 
-      .bar-fill.minimax {
-        background: #64748b;
-      }
-
-      .bar-fill.alphabeta {
-        background: var(--accent-o);
-      }
-
-      .stats-footer {
-        padding-top: 12px;
-        border-top: 1px solid var(--border-hairline);
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        font-size: 0.8rem;
+      .bar-caption {
+        margin: -6px 0 0;
+        font-size: 0.76rem;
         color: var(--text-muted);
         font-variant-numeric: tabular-nums;
       }
 
-      .savings-line {
-        font-weight: 600;
-        color: var(--text-secondary);
-      }
-
-      .rules-note {
+      .divider {
+        height: 1px;
+        background: rgba(147, 163, 186, 0.16);
         margin: 0;
-        font-size: 0.82rem;
-        color: var(--text-muted);
-        line-height: 1.5;
+        border: 0;
       }
 
-      @media (max-width: 780px) {
-        .arena {
+      .sabotage-toggle {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        cursor: pointer;
+        user-select: none;
+        min-height: 44px;
+      }
+
+      .sabotage-toggle input[type="checkbox"] {
+        appearance: none;
+        -webkit-appearance: none;
+        flex: 0 0 18px;
+        width: 18px;
+        height: 18px;
+        margin: 2px 0 0;
+        border-radius: 5px;
+        border: 1.5px solid #495d7d;
+        background: #0f1622;
+        cursor: pointer;
+        position: relative;
+        transition: background-color 140ms ease, border-color 140ms ease;
+      }
+
+      .sabotage-toggle input[type="checkbox"]:checked {
+        background: var(--red);
+        border-color: var(--red);
+      }
+
+      .sabotage-toggle input[type="checkbox"]:checked::after {
+        content: "";
+        position: absolute;
+        left: 5px;
+        top: 1.5px;
+        width: 5px;
+        height: 9px;
+        border: solid #ffffff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+
+      .sabotage-toggle input[type="checkbox"]:focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 2px;
+      }
+
+      .toggle-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .toggle-title {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--text);
+        line-height: 1.25;
+      }
+
+      .toggle-hint {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        line-height: 1.3;
+      }
+
+      .restart-btn {
+        width: 100%;
+        min-height: 42px;
+        padding: 10px 18px;
+        border-radius: 10px;
+        border: 1px solid #354764;
+        background: #1f2b3f;
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 0.92rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          background-color 150ms ease,
+          border-color 150ms ease,
+          transform 120ms ease;
+      }
+
+      .restart-btn:hover {
+        background: #283851;
+        border-color: rgba(47, 214, 227, 0.55);
+      }
+
+      .restart-btn:active {
+        transform: scale(0.985);
+      }
+
+      .restart-btn:focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 2px;
+      }
+
+      @media (max-width: 740px) {
+        body {
+          align-items: flex-start;
+          padding: 20px 14px 28px;
+        }
+
+        .layout {
           grid-template-columns: 1fr;
-          gap: 20px;
+          gap: 18px;
         }
 
-        .board-section {
-          padding: 20px 16px;
+        .hallway-frame {
+          max-width: 400px;
+          padding: 12px;
         }
 
-        .plus-board {
-          grid-template-columns: repeat(4, minmax(56px, 74px));
-          grid-template-rows: repeat(4, minmax(56px, 74px));
+        .board-grid {
           gap: 8px;
-          padding: 10px;
         }
 
-        .cell {
-          min-width: 56px;
-          min-height: 56px;
+        .side-panel {
+          max-width: 400px;
+          width: 100%;
+          margin: 0 auto;
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .cell,
-        .mark-enter,
+        .piece,
+        .win-line,
         .bar-fill,
-        .btn-primary {
-          transition: none !important;
+        .cell,
+        .restart-btn {
           animation: none !important;
+          transition: none !important;
         }
       }
     </style>
   </head>
   <body>
-    <main class="page-shell">
+    <div class="stars" aria-hidden="true"></div>
+
+    <main class="app">
       <header class="header">
-        <h1 class="header-title">Plus Tic-Tac-Toe</h1>
-        <div class="header-meta">
-          <span>12-cell cross board</span>
-          <span class="sep" aria-hidden="true">·</span>
-          <span>You play <span class="mark-o-text">O</span></span>
-          <span class="sep" aria-hidden="true">·</span>
-          <span>AI plays <span class="mark-x-text">X</span></span>
+        <h1 class="title">Spaceship Tic-Tac-Toe</h1>
+        <div class="legend" aria-label="Players">
+          <span>You: <strong class="cyan">Crewmate</strong></span>
+          <span aria-hidden="true">·</span>
+          <span>AI: <strong class="red">Impostor</strong></span>
         </div>
       </header>
 
-      <div class="arena">
-        <section class="board-section" aria-label="Game board">
-          <div class="status-bar">
-            <p id="status-text" class="status-text" aria-live="polite">Your turn (O)</p>
-            <div id="score-inline" class="score-inline">You 0 · Draws 0 · AI 0</div>
+      <section class="layout" aria-label="Game area">
+        <div class="board-stage">
+          <div id="status" class="status-line is-cyan" role="status" aria-live="polite">
+            Your turn <span class="status-sub">· Crewmate</span>
           </div>
 
-          <div id="board" class="plus-board" role="grid" aria-label="4 by 4 plus-shaped game board"></div>
-
-          <div class="controls-row">
-            <label class="reverse-toggle" for="reverse-mode">
-              <input type="checkbox" id="reverse-mode" />
-              <span>Reverse Mode <span class="reverse-hint">(3 in a row loses)</span></span>
-            </label>
-            <button type="button" id="new-game-btn" class="btn-primary">New Game</button>
+          <div class="hallway-frame">
+            <div id="board" class="board-grid player-turn" role="grid" aria-label="Plus-shaped 12-cell game board"></div>
+            <svg id="win-overlay" class="win-overlay" viewBox="0 0 400 400" aria-hidden="true"></svg>
           </div>
-        </section>
+        </div>
 
-        <aside class="stats-box" aria-label="AI node comparison">
-          <div class="stats-header">
-            <h2 class="stats-title">AI Search Nodes</h2>
-            <p id="stats-sub" class="stats-sub">Waiting for AI's first move</p>
+        <aside class="side-panel" aria-label="Search stats and controls">
+          <div>
+            <h2 class="panel-heading">
+              <span>AI Search Stats</span>
+              <span id="depth-label" class="panel-depth">Depth —</span>
+            </h2>
           </div>
 
-          <div class="stat-list">
-            <div class="stat-item">
-              <div class="stat-row">
-                <span class="stat-label">Minimax</span>
-                <span id="minimax-count" class="stat-value">0</span>
-              </div>
-              <div class="bar-track" aria-hidden="true">
-                <div id="minimax-bar" class="bar-fill minimax"></div>
-              </div>
+          <dl class="stats-list">
+            <div class="stat-row">
+              <dt class="stat-label">Minimax nodes</dt>
+              <dd id="minimax-nodes" class="stat-value">—</dd>
             </div>
-
-            <div class="stat-item">
-              <div class="stat-row">
-                <span class="stat-label">Alpha-Beta</span>
-                <span id="alphabeta-count" class="stat-value">0</span>
-              </div>
-              <div class="bar-track" aria-hidden="true">
-                <div id="alphabeta-bar" class="bar-fill alphabeta"></div>
-              </div>
+            <div class="stat-row">
+              <dt class="stat-label">Alpha-Beta nodes</dt>
+              <dd id="ab-nodes" class="stat-value">—</dd>
             </div>
-          </div>
+            <div class="stat-row">
+              <dt class="stat-label">Nodes saved</dt>
+              <dd id="saved-pct" class="stat-value is-saved">—</dd>
+            </div>
+          </dl>
 
-          <div class="stats-footer">
-            <span id="savings-line" class="savings-line">Pruning savings: —</span>
-            <span id="totals-line">Game total: 0 vs 0</span>
+          <div class="bar-track" aria-hidden="true">
+            <div id="saved-bar" class="bar-fill"></div>
           </div>
+          <p id="stats-note" class="bar-caption">Make a move to see pruning.</p>
 
-          <p id="rules-note" class="rules-note">
-            Get 3 in a row horizontally, vertically, or diagonally to win. Corners are removed.
-          </p>
+          <hr class="divider" />
+
+          <label class="sabotage-toggle" for="sabotage-checkbox">
+            <input type="checkbox" id="sabotage-checkbox" />
+            <span class="toggle-text">
+              <span class="toggle-title">Sabotage Mode</span>
+              <span class="toggle-hint">Getting 3 in a row loses.</span>
+            </span>
+          </label>
+
+          <button id="restart-btn" class="restart-btn" type="button">Restart</button>
         </aside>
-      </div>
+      </section>
     </main>
 
     <script>
-      (function () {
-        'use strict';
+      (() => {
+        "use strict";
 
-        // 12 valid cells mapped into a 4x4 grid (corners 0,0 / 0,3 / 3,0 / 3,3 omitted)
-        const CELLS = [
-          { index: 0, row: 0, col: 1 },
-          { index: 1, row: 0, col: 2 },
-          { index: 2, row: 1, col: 0 },
-          { index: 3, row: 1, col: 1 },
-          { index: 4, row: 1, col: 2 },
-          { index: 5, row: 1, col: 3 },
-          { index: 6, row: 2, col: 0 },
-          { index: 7, row: 2, col: 1 },
-          { index: 8, row: 2, col: 2 },
-          { index: 9, row: 2, col: 3 },
-          { index: 10, row: 3, col: 1 },
-          { index: 11, row: 3, col: 2 }
+        // Plus-shaped board: 4x4 grid with 4 corners removed (12 playable cells)
+        // Layout indices:
+        //    .   0   1   .
+        //    2   3   4   5
+        //    6   7   8   9
+        //    .  10  11   .
+        const LAYOUT = [
+          [-1, 0, 1, -1],
+          [2, 3, 4, 5],
+          [6, 7, 8, 9],
+          [-1, 10, 11, -1],
         ];
 
-        // All 12 collinear 3-in-a-row winning lines on the plus-shaped board
+        const CELL_POSITIONS = [];
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const id = LAYOUT[r][c];
+            if (id !== -1) CELL_POSITIONS[id] = { r, c };
+          }
+        }
+
+        // All 12 valid 3-in-a-row winning lines
         const LINES = [
-          // Horizontal
+          // Horizontal (4)
           [2, 3, 4],
           [3, 4, 5],
           [6, 7, 8],
           [7, 8, 9],
-          // Vertical
+          // Vertical (4)
           [0, 3, 7],
           [3, 7, 10],
           [1, 4, 8],
           [4, 8, 11],
-          // Diagonal
+          // Diagonal (4)
           [0, 4, 9],
           [2, 7, 11],
           [1, 3, 6],
-          [5, 8, 10]
+          [5, 8, 10],
         ];
 
-        const CENTER_INDICES = [3, 4, 7, 8];
-        // Center-first ordering maximizes Alpha-Beta cutoffs while remaining identical for both searches
-        const MOVE_ORDER = [3, 4, 7, 8, 0, 1, 2, 5, 6, 9, 10, 11];
+        const CENTER_CELLS = new Set([3, 4, 7, 8]);
+        const HUMAN = "C"; // Crewmate (Cyan)
+        const AI = "I";    // Impostor (Red)
+        const WIN_SCORE = 1000;
 
-        const HUMAN = 'O';
-        const AI = 'X';
-
+        // State
         let board = Array(12).fill(null);
-        let reverseMode = false;
+        let turn = HUMAN;
         let gameOver = false;
-        let isAiThinking = false;
+        let aiTimer = null;
         let lastAiMove = -1;
         let winningLine = null;
-        let aiTimerId = null;
+        let winningOutcome = null; // "C" | "I" | "DRAW" | null
+        let totalMinimax = 0;
+        let totalAb = 0;
 
-        let scores = { human: 0, draws: 0, ai: 0 };
-        let totals = { minimax: 0, alphabeta: 0 };
-
-        const boardEl = document.getElementById('board');
-        const statusEl = document.getElementById('status-text');
-        const scoreInlineEl = document.getElementById('score-inline');
-        const reverseCheckbox = document.getElementById('reverse-mode');
-        const newGameBtn = document.getElementById('new-game-btn');
-
-        const statsSubEl = document.getElementById('stats-sub');
-        const minimaxCountEl = document.getElementById('minimax-count');
-        const alphabetaCountEl = document.getElementById('alphabeta-count');
-        const minimaxBarEl = document.getElementById('minimax-bar');
-        const alphabetaBarEl = document.getElementById('alphabeta-bar');
-        const savingsLineEl = document.getElementById('savings-line');
-        const totalsLineEl = document.getElementById('totals-line');
-        const rulesNoteEl = document.getElementById('rules-note');
+        // DOM references
+        const boardEl = document.getElementById("board");
+        const statusEl = document.getElementById("status");
+        const overlayEl = document.getElementById("win-overlay");
+        const minimaxNodesEl = document.getElementById("minimax-nodes");
+        const abNodesEl = document.getElementById("ab-nodes");
+        const savedPctEl = document.getElementById("saved-pct");
+        const savedBarEl = document.getElementById("saved-bar");
+        const depthLabelEl = document.getElementById("depth-label");
+        const statsNoteEl = document.getElementById("stats-note");
+        const sabotageEl = document.getElementById("sabotage-checkbox");
+        const restartBtn = document.getElementById("restart-btn");
 
         const cellButtons = [];
 
-        function createSvgMark(player, isGhost) {
-          const ns = 'http://www.w3.org/2000/svg';
-          const svg = document.createElementNS(ns, 'svg');
-          svg.setAttribute('viewBox', '0 0 48 48');
-          svg.setAttribute('aria-hidden', 'true');
-          svg.classList.add('mark-svg');
-          if (isGhost) {
-            svg.classList.add('cell-ghost');
-          } else {
-            svg.classList.add('mark-enter');
+        // Subtle synthesized sound effects (Web Audio API)
+        let audioCtx = null;
+        function playTone(freq, duration, type = "sine", gainLevel = 0.045) {
+          try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!audioCtx) audioCtx = new Ctx();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(gainLevel, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch {
+            // Audio unavailable or muted
           }
-
-          if (player === 'O') {
-            const circle = document.createElementNS(ns, 'circle');
-            circle.setAttribute('cx', '24');
-            circle.setAttribute('cy', '24');
-            circle.setAttribute('r', '14.5');
-            circle.setAttribute('fill', 'none');
-            circle.setAttribute('stroke', '#2563eb');
-            circle.setAttribute('stroke-width', '5');
-            svg.appendChild(circle);
-          } else {
-            const l1 = document.createElementNS(ns, 'line');
-            l1.setAttribute('x1', '12');
-            l1.setAttribute('y1', '12');
-            l1.setAttribute('x2', '36');
-            l1.setAttribute('y2', '36');
-            l1.setAttribute('stroke', '#dc2626');
-            l1.setAttribute('stroke-width', '5');
-            l1.setAttribute('stroke-linecap', 'round');
-
-            const l2 = document.createElementNS(ns, 'line');
-            l2.setAttribute('x1', '36');
-            l2.setAttribute('y1', '12');
-            l2.setAttribute('x2', '12');
-            l2.setAttribute('y2', '36');
-            l2.setAttribute('stroke', '#dc2626');
-            l2.setAttribute('stroke-width', '5');
-            l2.setAttribute('stroke-linecap', 'round');
-
-            svg.appendChild(l1);
-            svg.appendChild(l2);
-          }
-
-          return svg;
         }
 
-        function buildBoardDom() {
-          boardEl.innerHTML = '';
-          cellButtons.length = 0;
+        function createPieceSVG(player) {
+          if (player === HUMAN) {
+            return `
+              <svg class="piece" viewBox="0 0 64 64" aria-hidden="true">
+                <!-- Backpack -->
+                <rect x="10" y="22" width="12" height="23" rx="5" fill="#179aa6" stroke="#09101c" stroke-width="3.2"/>
+                <!-- Body -->
+                <path d="M20 26 C20 12, 46 12, 46 26 L46 47 C46 52, 42 54, 38 54 C35 54, 34 52, 34 49 L34 46 L30 46 L30 49 C30 52, 29 54, 26 54 C22 54, 20 52, 20 47 Z"
+                      fill="#2fd6e3" stroke="#09101c" stroke-width="3.2" stroke-linejoin="round"/>
+                <!-- Subtle lower shading -->
+                <path d="M22 41 C28 45, 39 45, 44 40 L44 47 C44 50, 41 52, 38 52 C36 52, 35 50, 35 48 L35 45 L29 45 L29 48 C29 50, 28 52, 26 52 C23 52, 22 50, 22 47 Z"
+                      fill="#18a3b0" opacity="0.65"/>
+                <!-- Visor -->
+                <rect x="29" y="20" width="21" height="13" rx="6.2" fill="#9deef7" stroke="#09101c" stroke-width="3"/>
+                <rect x="34" y="22.8" width="11" height="4.2" rx="2.1" fill="#e6fbff" opacity="0.9"/>
+              </svg>`;
+          }
+          return `
+            <svg class="piece" viewBox="0 0 64 64" aria-hidden="true">
+              <!-- Backpack -->
+              <rect x="10" y="22" width="12" height="23" rx="5" fill="#9e1920" stroke="#09101c" stroke-width="3.2"/>
+              <!-- Body -->
+              <path d="M20 26 C20 12, 46 12, 46 26 L46 47 C46 52, 42 54, 38 54 C35 54, 34 52, 34 49 L34 46 L30 46 L30 49 C30 52, 29 54, 26 54 C22 54, 20 52, 20 47 Z"
+                    fill="#f04444" stroke="#09101c" stroke-width="3.2" stroke-linejoin="round"/>
+              <!-- Subtle lower shading -->
+              <path d="M22 41 C28 45, 39 45, 44 40 L44 47 C44 50, 41 52, 38 52 C36 52, 35 50, 35 48 L35 45 L29 45 L29 48 C29 50, 28 52, 26 52 C23 52, 22 50, 22 47 Z"
+                    fill="#a81d25" opacity="0.65"/>
+              <!-- Sharp Impostor Visor -->
+              <rect x="29" y="20" width="21" height="13" rx="6.2" fill="#d7f0f5" stroke="#09101c" stroke-width="3"/>
+              <!-- Angled menacing glare -->
+              <path d="M31.5 22 L48 25.2 L47 22.2 L33 21.6 Z" fill="#f04444" opacity="0.85"/>
+              <path d="M39 27 L46.5 27 L44.5 29.8 L39 29.8 Z" fill="#ffffff" opacity="0.92"/>
+            </svg>`;
+        }
 
-          const cellMap = new Map();
-          CELLS.forEach(function (c) {
-            cellMap.set(c.row + ',' + c.col, c);
-          });
-
+        function buildBoardDOM() {
+          boardEl.innerHTML = "";
           for (let r = 0; r < 4; r++) {
             for (let c = 0; c < 4; c++) {
-              const cellDef = cellMap.get(r + ',' + c);
-              if (!cellDef) {
-                const spacer = document.createElement('div');
-                spacer.className = 'corner-void';
-                spacer.setAttribute('aria-hidden', 'true');
-                boardEl.appendChild(spacer);
+              const id = LAYOUT[r][c];
+              if (id === -1) {
+                const corner = document.createElement("div");
+                const posClass =
+                  r === 0 && c === 0 ? "tl" :
+                  r === 0 && c === 3 ? "tr" :
+                  r === 3 && c === 0 ? "bl" : "br";
+                corner.className = `corner-slot ${posClass}`;
+                corner.setAttribute("aria-hidden", "true");
+                boardEl.appendChild(corner);
               } else {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'cell';
-                btn.dataset.index = String(cellDef.index);
-                btn.addEventListener('click', function () {
-                  handleCellClick(cellDef.index);
-                });
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "cell";
+                btn.setAttribute("role", "gridcell");
+                btn.dataset.index = String(id);
+                btn.addEventListener("click", () => handleHumanMove(id));
                 boardEl.appendChild(btn);
-                cellButtons[cellDef.index] = btn;
+                cellButtons[id] = btn;
               }
             }
           }
@@ -733,413 +832,411 @@
         function findThreeInARow(state) {
           for (let i = 0; i < LINES.length; i++) {
             const [a, b, c] = LINES[i];
-            if (state[a] && state[a] === state[b] && state[a] === state[c]) {
-              return { player: state[a], line: LINES[i] };
+            const v = state[a];
+            if (v && v === state[b] && v === state[c]) {
+              return { maker: v, line: LINES[i] };
             }
           }
           return null;
         }
 
-        function isBoardFull(state) {
-          for (let i = 0; i < 12; i++) {
-            if (state[i] === null) return false;
+        function getEmptyCells(state) {
+          const moves = [];
+          // Order center cells first so Alpha-Beta pruning is strong while both algorithms share the exact same move order
+          const order = [3, 4, 7, 8, 0, 1, 2, 5, 6, 9, 10, 11];
+          for (let i = 0; i < order.length; i++) {
+            const idx = order[i];
+            if (state[idx] === null) moves.push(idx);
           }
-          return true;
+          return moves;
         }
 
-        function countEmpty(state) {
-          let count = 0;
-          for (let i = 0; i < 12; i++) {
-            if (state[i] === null) count++;
-          }
-          return count;
-        }
-
-        function evaluateBoard(state, isReverse) {
+        // Heuristic evaluation when reaching depth limit
+        function evaluateBoard(state, sabotage) {
           let score = 0;
 
           for (let i = 0; i < LINES.length; i++) {
             const [a, b, c] = LINES[i];
-            let xCount = 0;
-            let oCount = 0;
-            if (state[a] === AI) xCount++;
-            else if (state[a] === HUMAN) oCount++;
-            if (state[b] === AI) xCount++;
-            else if (state[b] === HUMAN) oCount++;
-            if (state[c] === AI) xCount++;
-            else if (state[c] === HUMAN) oCount++;
+            let iCount = 0;
+            let cCount = 0;
+            if (state[a] === AI) iCount++;
+            else if (state[a] === HUMAN) cCount++;
+            if (state[b] === AI) iCount++;
+            else if (state[b] === HUMAN) cCount++;
+            if (state[c] === AI) iCount++;
+            else if (state[c] === HUMAN) cCount++;
 
-            if (xCount > 0 && oCount > 0) continue;
-
-            if (!isReverse) {
-              if (xCount === 2) score += 12;
-              else if (xCount === 1) score += 2;
-              else if (oCount === 2) score -= 14;
-              else if (oCount === 1) score -= 2;
+            if (sabotage) {
+              // Avoid building two-in-a-row of your own in Sabotage Mode
+              if (iCount === 2 && cCount === 0) score -= 18;
+              else if (cCount === 2 && iCount === 0) score += 18;
+              else if (iCount === 1 && cCount === 1) score += 2;
             } else {
-              if (xCount === 2) score -= 10;
-              else if (xCount === 1) score -= 1;
-              else if (oCount === 2) score += 10;
-              else if (oCount === 1) score += 1;
+              if (iCount === 2 && cCount === 0) score += 20;
+              else if (cCount === 2 && iCount === 0) score -= 22;
+              else if (iCount === 1 && cCount === 0) score += 2;
+              else if (cCount === 1 && iCount === 0) score -= 2;
             }
           }
 
-          for (let i = 0; i < CENTER_INDICES.length; i++) {
-            const idx = CENTER_INDICES[i];
-            if (state[idx] === AI) score += isReverse ? -1 : 1;
-            else if (state[idx] === HUMAN) score += isReverse ? 1 : -1;
+          if (!sabotage) {
+            CENTER_CELLS.forEach((idx) => {
+              if (state[idx] === AI) score += 1;
+              else if (state[idx] === HUMAN) score -= 1;
+            });
           }
 
           return score;
         }
 
-        function getTerminalScore(lineResult, depth, isReverse) {
-          if (!isReverse) {
-            return lineResult.player === AI ? 1000 - depth : -1000 + depth;
-          }
-          // Reverse mode: completing 3 in a row loses
-          return lineResult.player === AI ? -1000 + depth : 1000 - depth;
+        function terminalScore(maker, depth, sabotage) {
+          const winner = sabotage ? (maker === AI ? HUMAN : AI) : maker;
+          return winner === AI ? WIN_SCORE + depth : -(WIN_SCORE + depth);
         }
 
-        function minimax(state, depth, maxDepth, isMaximizing, isReverse, stats) {
-          stats.nodes++;
+        // Pure Minimax (depth-limited) — counts every visited node
+        function runMinimax(state, depthLimit, sabotage) {
+          let nodes = 0;
 
-          const lineResult = findThreeInARow(state);
-          if (lineResult) {
-            return getTerminalScore(lineResult, depth, isReverse);
-          }
-          if (isBoardFull(state)) {
-            return 0;
-          }
-          if (depth >= maxDepth) {
-            return evaluateBoard(state, isReverse);
+          function minimax(depth, isMax) {
+            nodes++;
+            const hit = findThreeInARow(state);
+            if (hit) return terminalScore(hit.maker, depth, sabotage);
+
+            const moves = getEmptyCells(state);
+            if (moves.length === 0) return 0;
+            if (depth === 0) return evaluateBoard(state, sabotage);
+
+            if (isMax) {
+              let best = -Infinity;
+              for (let i = 0; i < moves.length; i++) {
+                const idx = moves[i];
+                state[idx] = AI;
+                const val = minimax(depth - 1, false);
+                state[idx] = null;
+                if (val > best) best = val;
+              }
+              return best;
+            } else {
+              let best = Infinity;
+              for (let i = 0; i < moves.length; i++) {
+                const idx = moves[i];
+                state[idx] = HUMAN;
+                const val = minimax(depth - 1, true);
+                state[idx] = null;
+                if (val < best) best = val;
+              }
+              return best;
+            }
           }
 
-          if (isMaximizing) {
-            let best = -Infinity;
-            for (let i = 0; i < MOVE_ORDER.length; i++) {
-              const idx = MOVE_ORDER[i];
-              if (state[idx] !== null) continue;
-              state[idx] = AI;
-              const val = minimax(state, depth + 1, maxDepth, false, isReverse, stats);
-              state[idx] = null;
-              if (val > best) best = val;
+          const moves = getEmptyCells(state);
+          let bestScore = -Infinity;
+          let bestMove = moves[0];
+
+          for (let i = 0; i < moves.length; i++) {
+            const idx = moves[i];
+            state[idx] = AI;
+            const val = minimax(depthLimit - 1, false);
+            state[idx] = null;
+            if (val > bestScore) {
+              bestScore = val;
+              bestMove = idx;
             }
-            return best;
-          } else {
-            let best = Infinity;
-            for (let i = 0; i < MOVE_ORDER.length; i++) {
-              const idx = MOVE_ORDER[i];
-              if (state[idx] !== null) continue;
-              state[idx] = HUMAN;
-              const val = minimax(state, depth + 1, maxDepth, true, isReverse, stats);
-              state[idx] = null;
-              if (val < best) best = val;
-            }
-            return best;
           }
+
+          return { bestMove, bestScore, nodes };
         }
 
-        function alphabeta(state, depth, maxDepth, alpha, beta, isMaximizing, isReverse, stats) {
-          stats.nodes++;
+        // Alpha-Beta Pruning (same depth limit, move order & eval) — counts every visited node
+        function runAlphaBeta(state, depthLimit, sabotage) {
+          let nodes = 0;
 
-          const lineResult = findThreeInARow(state);
-          if (lineResult) {
-            return getTerminalScore(lineResult, depth, isReverse);
-          }
-          if (isBoardFull(state)) {
-            return 0;
-          }
-          if (depth >= maxDepth) {
-            return evaluateBoard(state, isReverse);
-          }
+          function alphabeta(depth, alpha, beta, isMax) {
+            nodes++;
+            const hit = findThreeInARow(state);
+            if (hit) return terminalScore(hit.maker, depth, sabotage);
 
-          if (isMaximizing) {
-            let best = -Infinity;
-            for (let i = 0; i < MOVE_ORDER.length; i++) {
-              const idx = MOVE_ORDER[i];
-              if (state[idx] !== null) continue;
-              state[idx] = AI;
-              const val = alphabeta(state, depth + 1, maxDepth, alpha, beta, false, isReverse, stats);
-              state[idx] = null;
-              if (val > best) best = val;
-              if (best > alpha) alpha = best;
-              if (beta <= alpha) break;
-            }
-            return best;
-          } else {
-            let best = Infinity;
-            for (let i = 0; i < MOVE_ORDER.length; i++) {
-              const idx = MOVE_ORDER[i];
-              if (state[idx] !== null) continue;
-              state[idx] = HUMAN;
-              const val = alphabeta(state, depth + 1, maxDepth, alpha, beta, true, isReverse, stats);
-              state[idx] = null;
-              if (val < best) best = val;
-              if (best < beta) beta = best;
-              if (beta <= alpha) break;
-            }
-            return best;
-          }
-        }
+            const moves = getEmptyCells(state);
+            if (moves.length === 0) return 0;
+            if (depth === 0) return evaluateBoard(state, sabotage);
 
-        function computeBestAiMove() {
-          const empty = countEmpty(board);
-          // Depth cap keeps early moves instant (~10ms) while solving endgames completely
-          const maxDepth = empty <= 7 ? empty : 5;
-
-          const mmStats = { nodes: 1 };
-          let mmBestScore = -Infinity;
-          let mmBestMove = -1;
-          const mmBoard = board.slice();
-
-          for (let i = 0; i < MOVE_ORDER.length; i++) {
-            const idx = MOVE_ORDER[i];
-            if (mmBoard[idx] !== null) continue;
-            mmBoard[idx] = AI;
-            const score = minimax(mmBoard, 1, maxDepth, false, reverseMode, mmStats);
-            mmBoard[idx] = null;
-            if (score > mmBestScore) {
-              mmBestScore = score;
-              mmBestMove = idx;
+            if (isMax) {
+              let best = -Infinity;
+              for (let i = 0; i < moves.length; i++) {
+                const idx = moves[i];
+                state[idx] = AI;
+                const val = alphabeta(depth - 1, alpha, beta, false);
+                state[idx] = null;
+                if (val > best) best = val;
+                if (best > alpha) alpha = best;
+                if (beta <= alpha) break;
+              }
+              return best;
+            } else {
+              let best = Infinity;
+              for (let i = 0; i < moves.length; i++) {
+                const idx = moves[i];
+                state[idx] = HUMAN;
+                const val = alphabeta(depth - 1, alpha, beta, true);
+                state[idx] = null;
+                if (val < best) best = val;
+                if (best < beta) beta = best;
+                if (beta <= alpha) break;
+              }
+              return best;
             }
           }
 
-          const abStats = { nodes: 1 };
-          let abBestScore = -Infinity;
-          let abBestMove = -1;
+          const moves = getEmptyCells(state);
+          let bestScore = -Infinity;
+          let bestMove = moves[0];
           let alpha = -Infinity;
           const beta = Infinity;
-          const abBoard = board.slice();
 
-          for (let i = 0; i < MOVE_ORDER.length; i++) {
-            const idx = MOVE_ORDER[i];
-            if (abBoard[idx] !== null) continue;
-            abBoard[idx] = AI;
-            const score = alphabeta(abBoard, 1, maxDepth, alpha, beta, false, reverseMode, abStats);
-            abBoard[idx] = null;
-            if (score > abBestScore) {
-              abBestScore = score;
-              abBestMove = idx;
+          for (let i = 0; i < moves.length; i++) {
+            const idx = moves[i];
+            state[idx] = AI;
+            const val = alphabeta(depthLimit - 1, alpha, beta, false);
+            state[idx] = null;
+            if (val > bestScore) {
+              bestScore = val;
+              bestMove = idx;
             }
-            if (abBestScore > alpha) {
-              alpha = abBestScore;
-            }
+            if (bestScore > alpha) alpha = bestScore;
           }
 
-          return {
-            move: abBestMove !== -1 ? abBestMove : mmBestMove,
-            depthLimit: maxDepth,
-            minimaxNodes: mmStats.nodes,
-            alphaBetaNodes: abStats.nodes
+          return { bestMove, bestScore, nodes };
+        }
+
+        function drawWinLine() {
+          overlayEl.innerHTML = "";
+          if (!winningLine || !winningOutcome || winningOutcome === "DRAW") return;
+
+          const frameRect = boardEl.parentElement.getBoundingClientRect();
+          if (frameRect.width === 0) return;
+
+          const getCenter = (idx) => {
+            const rect = cellButtons[idx].getBoundingClientRect();
+            return {
+              x: ((rect.left + rect.width / 2 - frameRect.left) / frameRect.width) * 400,
+              y: ((rect.top + rect.height / 2 - frameRect.top) / frameRect.height) * 400,
+            };
           };
+
+          const p1 = getCenter(winningLine[0]);
+          const p2 = getCenter(winningLine[2]);
+
+          const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          const ns = "http://www.w3.org/2000/svg";
+          const line = document.createElementNS(ns, "line");
+          line.setAttribute("x1", p1.x.toFixed(1));
+          line.setAttribute("y1", p1.y.toFixed(1));
+          line.setAttribute("x2", p2.x.toFixed(1));
+          line.setAttribute("y2", p2.y.toFixed(1));
+          line.setAttribute("stroke", winningOutcome === HUMAN ? "#2fd6e3" : "#f04444");
+          line.setAttribute("stroke-dasharray", len.toFixed(1));
+          line.setAttribute("stroke-dashoffset", "0");
+          line.setAttribute("class", "win-line");
+          overlayEl.appendChild(line);
         }
 
-        function updateStatsBox(result) {
-          if (!result) {
-            statsSubEl.textContent = "Waiting for AI's first move";
-            minimaxCountEl.textContent = '0';
-            alphabetaCountEl.textContent = '0';
-            minimaxBarEl.style.width = '0%';
-            alphabetaBarEl.style.width = '0%';
-            savingsLineEl.textContent = 'Pruning savings: —';
-            totalsLineEl.textContent =
-              'Game total: ' +
-              totals.minimax.toLocaleString() +
-              ' vs ' +
-              totals.alphabeta.toLocaleString();
-            return;
-          }
+        function renderBoard() {
+          const winSet = winningLine ? new Set(winningLine) : null;
+          boardEl.classList.toggle("player-turn", turn === HUMAN && !gameOver);
 
-          totals.minimax += result.minimaxNodes;
-          totals.alphabeta += result.alphaBetaNodes;
+          for (let id = 0; id < 12; id++) {
+            const btn = cellButtons[id];
+            const piece = board[id];
+            const pos = CELL_POSITIONS[id];
+            const ownerLabel =
+              piece === HUMAN ? "Crewmate" : piece === AI ? "Impostor" : "empty";
+            btn.setAttribute("aria-label", `Row ${pos.r + 1}, Column ${pos.c + 1}, ${ownerLabel}`);
 
-          statsSubEl.textContent = 'Last AI move · Depth ' + result.depthLimit;
-          minimaxCountEl.textContent = result.minimaxNodes.toLocaleString();
-          alphabetaCountEl.textContent = result.alphaBetaNodes.toLocaleString();
-
-          const maxVal = Math.max(result.minimaxNodes, result.alphaBetaNodes, 1);
-          minimaxBarEl.style.width = ((result.minimaxNodes / maxVal) * 100).toFixed(1) + '%';
-          alphabetaBarEl.style.width =
-            Math.max(2, (result.alphaBetaNodes / maxVal) * 100).toFixed(1) + '%';
-
-          const savedPct =
-            result.minimaxNodes > 0
-              ? (((result.minimaxNodes - result.alphaBetaNodes) / result.minimaxNodes) * 100).toFixed(1)
-              : '0.0';
-          savingsLineEl.textContent = 'Pruning savings: ' + savedPct + '% fewer nodes';
-          totalsLineEl.textContent =
-            'Game total: ' +
-            totals.minimax.toLocaleString() +
-            ' vs ' +
-            totals.alphabeta.toLocaleString();
-        }
-
-        function renderBoard(animatedIndex) {
-          for (let i = 0; i < CELLS.length; i++) {
-            const btn = cellButtons[i];
-            const cell = CELLS[i];
-            const mark = board[i];
-
-            btn.classList.remove('is-line-win', 'is-line-lose', 'is-last-ai');
-            if (mark) {
-              btn.dataset.mark = mark;
-            } else {
-              delete btn.dataset.mark;
-            }
-
-            if (winningLine && winningLine.line.indexOf(i) !== -1) {
-              const humanWon = reverseMode
-                ? winningLine.player === AI
-                : winningLine.player === HUMAN;
-              btn.classList.add(humanWon ? 'is-line-win' : 'is-line-lose');
-            }
-
-            if (i === lastAiMove && !gameOver) {
-              btn.classList.add('is-last-ai');
-            }
-
-            btn.disabled = gameOver || isAiThinking || mark !== null;
-            btn.setAttribute(
-              'aria-label',
-              'Row ' + (cell.row + 1) + ', Column ' + (cell.col + 1) + ', ' + (mark || 'empty')
-            );
-
-            // Re-render SVG cleanly when cell state changes or needs ghost preview
-            const existingMark = btn.getAttribute('data-rendered-mark') || '';
-            const targetMark = mark || '';
-            if (existingMark !== targetMark || (animatedIndex === i && mark)) {
-              btn.innerHTML = '';
-              if (mark) {
-                btn.appendChild(createSvgMark(mark, false));
-              } else {
-                btn.appendChild(createSvgMark(HUMAN, true));
+            if (piece) {
+              if (btn.dataset.piece !== piece) {
+                btn.innerHTML = createPieceSVG(piece);
+                btn.dataset.piece = piece;
               }
-              btn.setAttribute('data-rendered-mark', targetMark);
-            } else if (!mark && btn.children.length === 0) {
-              btn.appendChild(createSvgMark(HUMAN, true));
+              btn.classList.add("has-piece");
+            } else {
+              if (btn.dataset.piece) {
+                btn.innerHTML = "";
+                delete btn.dataset.piece;
+              }
+              btn.classList.remove("has-piece");
+            }
+
+            btn.disabled = gameOver || turn !== HUMAN || piece !== null;
+            btn.classList.toggle("is-last-move", !gameOver && id === lastAiMove && piece === AI);
+
+            btn.classList.remove("is-cyan-win", "is-red-win", "is-dimmed");
+            if (winSet) {
+              if (winSet.has(id)) {
+                btn.classList.add(winningOutcome === HUMAN ? "is-cyan-win" : "is-red-win");
+              } else if (piece) {
+                btn.classList.add("is-dimmed");
+              }
             }
           }
+
+          drawWinLine();
         }
 
-        function updateScoreInline() {
-          scoreInlineEl.textContent =
-            'You ' + scores.human + ' · Draws ' + scores.draws + ' · AI ' + scores.ai;
+        function setStatus(html, toneClass) {
+          statusEl.className = `status-line ${toneClass || ""}`.trim();
+          statusEl.innerHTML = html;
         }
 
-        function setStatus(text, styleClass) {
-          statusEl.textContent = text;
-          statusEl.className = 'status-text' + (styleClass ? ' ' + styleClass : '');
+        function formatNum(n) {
+          return n.toLocaleString("en-US");
         }
 
-        function checkAndApplyOutcome() {
-          const lineResult = findThreeInARow(board);
-          if (lineResult) {
+        function updateStats(mmNodes, abNodes, depth) {
+          const saved = mmNodes > 0 ? ((mmNodes - abNodes) / mmNodes) * 100 : 0;
+          const totalSaved =
+            totalMinimax > 0 ? ((totalMinimax - totalAb) / totalMinimax) * 100 : 0;
+
+          depthLabelEl.textContent = `Depth ${depth}`;
+          minimaxNodesEl.textContent = formatNum(mmNodes);
+          abNodesEl.textContent = formatNum(abNodes);
+          savedPctEl.textContent = `${saved.toFixed(1)}%`;
+          savedBarEl.style.width = `${Math.max(0, Math.min(100, saved))}%`;
+          statsNoteEl.textContent = `Last AI move · Game total saved: ${totalSaved.toFixed(1)}%`;
+        }
+
+        function resetStats() {
+          totalMinimax = 0;
+          totalAb = 0;
+          depthLabelEl.textContent = "Depth —";
+          minimaxNodesEl.textContent = "—";
+          abNodesEl.textContent = "—";
+          savedPctEl.textContent = "—";
+          savedBarEl.style.width = "0%";
+          statsNoteEl.textContent = "Make a move to see pruning.";
+        }
+
+        function checkEndState() {
+          const sabotage = sabotageEl.checked;
+          const hit = findThreeInARow(board);
+
+          if (hit) {
             gameOver = true;
-            winningLine = lineResult;
-
-            if (!reverseMode) {
-              if (lineResult.player === HUMAN) {
-                scores.human++;
-                setStatus('You win! 3 O’s in a row.', 'is-win');
+            winningLine = hit.line;
+            if (sabotage) {
+              const winner = hit.maker === HUMAN ? AI : HUMAN;
+              winningOutcome = winner;
+              if (winner === HUMAN) {
+                setStatus('Impostor got 3 in a row <span class="status-sub">· You win!</span>', "is-cyan");
+                playTone(580, 0.22, "triangle", 0.05);
               } else {
-                scores.ai++;
-                setStatus('AI wins! 3 X’s in a row.', 'is-loss');
+                setStatus('You got 3 in a row <span class="status-sub">· Impostor wins</span>', "is-red");
+                playTone(170, 0.28, "sawtooth", 0.04);
               }
             } else {
-              if (lineResult.player === HUMAN) {
-                scores.ai++;
-                setStatus('AI wins! You made 3 in a row (Reverse Mode).', 'is-loss');
+              winningOutcome = hit.maker;
+              if (hit.maker === HUMAN) {
+                setStatus('Crewmate wins! <span class="status-sub">· 3 in a row</span>', "is-cyan");
+                playTone(620, 0.24, "triangle", 0.05);
               } else {
-                scores.human++;
-                setStatus('You win! AI made 3 in a row (Reverse Mode).', 'is-win');
+                setStatus('Impostor wins <span class="status-sub">· 3 in a row</span>', "is-red");
+                playTone(165, 0.3, "sawtooth", 0.04);
               }
             }
-
-            updateScoreInline();
             return true;
           }
 
-          if (isBoardFull(board)) {
+          if (board.every((cell) => cell !== null)) {
             gameOver = true;
-            scores.draws++;
-            setStatus('Draw — all 12 squares filled.', '');
-            updateScoreInline();
+            winningOutcome = "DRAW";
+            setStatus('Stalemate <span class="status-sub">· Draw</span>', "is-amber");
+            playTone(330, 0.2, "sine", 0.04);
             return true;
           }
 
           return false;
         }
 
-        function handleCellClick(index) {
-          if (gameOver || isAiThinking || board[index] !== null) return;
+        function handleHumanMove(idx) {
+          if (gameOver || turn !== HUMAN || board[idx] !== null) return;
 
-          board[index] = HUMAN;
-          lastAiMove = -1;
-          renderBoard(index);
+          board[idx] = HUMAN;
+          playTone(520, 0.08, "sine", 0.04);
 
-          if (checkAndApplyOutcome()) {
-            renderBoard(-1);
+          if (checkEndState()) {
+            renderBoard();
             return;
           }
 
-          isAiThinking = true;
-          setStatus('AI is thinking (X)...', 'is-ai');
-          renderBoard(-1);
+          turn = AI;
+          setStatus('Impostor is thinking… <span class="status-sub">· Red</span>', "is-red");
+          renderBoard();
 
-          aiTimerId = window.setTimeout(function () {
-            aiTimerId = null;
-            const searchResult = computeBestAiMove();
-            updateStatsBox(searchResult);
+          aiTimer = window.setTimeout(() => {
+            aiTimer = null;
+            if (gameOver) return;
 
-            if (searchResult.move !== -1) {
-              board[searchResult.move] = AI;
-              lastAiMove = searchResult.move;
+            const emptyCount = board.filter((c) => c === null).length;
+            // Small depth limit so both Minimax and Alpha-Beta stay snappy
+            const depthLimit = emptyCount <= 7 ? 5 : 4;
+            const sabotage = sabotageEl.checked;
+
+            const mmResult = runMinimax([...board], depthLimit, sabotage);
+            const abResult = runAlphaBeta([...board], depthLimit, sabotage);
+
+            totalMinimax += mmResult.nodes;
+            totalAb += abResult.nodes;
+            updateStats(mmResult.nodes, abResult.nodes, depthLimit);
+
+            const move = abResult.bestMove;
+            board[move] = AI;
+            lastAiMove = move;
+            playTone(230, 0.1, "triangle", 0.045);
+
+            if (checkEndState()) {
+              renderBoard();
+              return;
             }
 
-            isAiThinking = false;
-            if (!checkAndApplyOutcome()) {
-              setStatus('Your turn (O)', '');
-            }
-            renderBoard(searchResult.move);
-          }, 220);
+            turn = HUMAN;
+            setStatus('Your turn <span class="status-sub">· Crewmate</span>', "is-cyan");
+            renderBoard();
+          }, 300);
         }
 
-        function resetGame() {
-          if (aiTimerId !== null) {
-            window.clearTimeout(aiTimerId);
-            aiTimerId = null;
+        function restartGame(note) {
+          if (aiTimer !== null) {
+            window.clearTimeout(aiTimer);
+            aiTimer = null;
           }
           board = Array(12).fill(null);
+          turn = HUMAN;
           gameOver = false;
-          isAiThinking = false;
           lastAiMove = -1;
           winningLine = null;
-          totals = { minimax: 0, alphabeta: 0 };
+          winningOutcome = null;
+          resetStats();
 
-          for (let i = 0; i < cellButtons.length; i++) {
-            cellButtons[i].removeAttribute('data-rendered-mark');
-            cellButtons[i].innerHTML = '';
-          }
-
-          setStatus('Your turn (O)', '');
-          updateStatsBox(null);
-          renderBoard(-1);
+          const suffix = note ? note : "Crewmate";
+          setStatus(`Your turn <span class="status-sub">· ${suffix}</span>`, "is-cyan");
+          renderBoard();
         }
 
-        reverseCheckbox.addEventListener('change', function () {
-          reverseMode = reverseCheckbox.checked;
-          rulesNoteEl.textContent = reverseMode
-            ? 'Reverse Mode active: getting 3 in a row makes you lose. Corners are removed.'
-            : 'Get 3 in a row horizontally, vertically, or diagonally to win. Corners are removed.';
-          resetGame();
+        sabotageEl.addEventListener("change", () => {
+          const modeNote = sabotageEl.checked ? "Sabotage Mode on" : "Normal Mode";
+          restartGame(modeNote);
         });
 
-        newGameBtn.addEventListener('click', resetGame);
+        restartBtn.addEventListener("click", () => {
+          restartGame(sabotageEl.checked ? "Sabotage Mode" : "Crewmate");
+        });
 
-        buildBoardDom();
-        updateScoreInline();
-        resetGame();
+        window.addEventListener("resize", () => {
+          if (winningLine) drawWinLine();
+        });
+
+        buildBoardDOM();
+        renderBoard();
       })();
     </script>
   </body>
