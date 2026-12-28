@@ -1,0 +1,1658 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Perceptron Decision Demo</title>
+    <meta
+      name="description"
+      content="An interactive cyberpunk police drone HUD demonstrating a single-layer perceptron with live inputs, weight and bias sliders, formula breakdown, and Ignore/Warn/Tase decision output."
+    />
+    <meta property="og:title" content="Perceptron Decision Demo" />
+    <meta
+      property="og:description"
+      content="An interactive cyberpunk police drone HUD demonstrating a single-layer perceptron with live inputs, weight and bias sliders, formula breakdown, and Ignore/Warn/Tase decision output."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg-void: #06090f;
+        --bg-grid: rgba(34, 211, 238, 0.045);
+        --panel-bg: rgba(11, 16, 26, 0.9);
+        --panel-elevated: rgba(15, 22, 36, 0.92);
+        --border-subtle: rgba(148, 163, 184, 0.16);
+        --border-cyan: rgba(34, 211, 238, 0.38);
+        --border-magenta: rgba(232, 56, 155, 0.42);
+
+        --text-primary: #e9f2fb;
+        --text-secondary: #9cb0c6;
+        --text-muted: #6e839b;
+
+        --cyan: #22d3ee;
+        --cyan-strong: #06b6d4;
+        --cyan-soft: rgba(34, 211, 238, 0.12);
+        --cyan-glow: rgba(34, 211, 238, 0.32);
+
+        --magenta: #f43f8e;
+        --magenta-soft: rgba(244, 63, 142, 0.13);
+        --magenta-glow: rgba(244, 63, 142, 0.36);
+
+        --amber: #f5b942;
+        --amber-soft: rgba(245, 185, 66, 0.14);
+        --amber-glow: rgba(245, 185, 66, 0.32);
+
+        --font-display: "Bahnschrift", "DIN Alternate", "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", ui-monospace, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: var(--bg-void);
+        color: var(--text-primary);
+        font-family: var(--font-display);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        letter-spacing: 0.01em;
+      }
+
+      body {
+        background-image:
+          radial-gradient(ellipse 75% 55% at 15% 0%, rgba(34, 211, 238, 0.08), transparent 60%),
+          radial-gradient(ellipse 65% 50% at 88% 100%, rgba(244, 63, 142, 0.08), transparent 60%),
+          linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+        background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+        background-attachment: fixed;
+        position: relative;
+        overflow-x: hidden;
+      }
+
+      /* Subtle CRT scanlines */
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.015) 0px,
+          rgba(255, 255, 255, 0.015) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+        z-index: 40;
+        opacity: 0.55;
+      }
+
+      .hud-shell {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 20px 24px 32px;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        position: relative;
+        z-index: 1;
+      }
+
+      /* Header */
+      .hud-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border-subtle);
+        position: relative;
+      }
+
+      .hud-header::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        bottom: -1px;
+        width: 180px;
+        height: 1px;
+        background: linear-gradient(90deg, var(--cyan), transparent);
+      }
+
+      .brand-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0;
+        font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        color: var(--text-primary);
+        white-space: nowrap;
+      }
+
+      .brand-reticle {
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+        color: var(--cyan);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      /* Buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 8px 16px;
+        font-family: var(--font-display);
+        font-size: 0.875rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border-radius: 3px;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+          color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+          transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn:focus-visible,
+      input:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 2px;
+      }
+
+      .btn-primary {
+        background: var(--cyan-soft);
+        border-color: var(--border-cyan);
+        color: var(--cyan);
+      }
+
+      .btn-primary:hover {
+        background: rgba(34, 211, 238, 0.22);
+        border-color: var(--cyan);
+        color: #f0fdff;
+      }
+
+      .btn-secondary {
+        background: rgba(148, 163, 184, 0.06);
+        border-color: var(--border-subtle);
+        color: var(--text-secondary);
+      }
+
+      .btn-secondary:hover {
+        background: rgba(244, 63, 142, 0.12);
+        border-color: var(--border-magenta);
+        color: #ffdbe9;
+      }
+
+      .btn-icon {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+      }
+
+      /* Main 2-column grid */
+      .hud-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+        gap: 20px;
+        align-items: stretch;
+        flex: 1;
+      }
+
+      /* Chamfered HUD panel */
+      .panel {
+        position: relative;
+        background: var(--panel-bg);
+        border: 1px solid var(--border-subtle);
+        border-radius: 4px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .panel-brackets::before,
+      .panel-brackets::after {
+        content: "";
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        pointer-events: none;
+        border-color: var(--cyan);
+        border-style: solid;
+        opacity: 0.72;
+      }
+
+      .panel-brackets::before {
+        top: -1px;
+        left: -1px;
+        border-width: 2px 0 0 2px;
+      }
+
+      .panel-brackets::after {
+        bottom: -1px;
+        right: -1px;
+        border-width: 0 2px 2px 0;
+        border-color: var(--magenta);
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .panel-title {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--text-primary);
+      }
+
+      .panel-meta {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      /* Scenario Lock Strip */
+      .scenario-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 9px 12px;
+        background: rgba(6, 9, 15, 0.55);
+        border: 1px solid rgba(34, 211, 238, 0.22);
+        border-radius: 3px;
+        font-size: 0.82rem;
+        transition: border-color 180ms ease;
+      }
+
+      .scenario-bar.is-locked {
+        border-color: var(--border-cyan);
+      }
+
+      .scenario-text {
+        color: var(--text-secondary);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .scenario-name {
+        color: var(--cyan);
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .lock-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+        padding: 4px 10px;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--text-secondary);
+        background: rgba(148, 163, 184, 0.08);
+        border: 1px solid var(--border-subtle);
+        border-radius: 3px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+      }
+
+      .lock-toggle:hover {
+        color: var(--text-primary);
+        border-color: var(--cyan);
+      }
+
+      .lock-toggle[aria-pressed="true"] {
+        color: var(--cyan);
+        background: var(--cyan-soft);
+        border-color: var(--border-cyan);
+      }
+
+      /* Input & Weight Rows */
+      .controls-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .control-row {
+        display: grid;
+        grid-template-columns: minmax(155px, 1.05fr) auto minmax(160px, 1.2fr) 74px;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 12px;
+        background: rgba(6, 9, 15, 0.45);
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        border-radius: 3px;
+        transition: border-color 160ms ease, background-color 160ms ease;
+      }
+
+      .control-row.is-active {
+        border-color: rgba(34, 211, 238, 0.3);
+        background: rgba(14, 23, 38, 0.6);
+      }
+
+      .control-row.is-negative.is-active {
+        border-color: rgba(244, 63, 142, 0.34);
+      }
+
+      .control-row.is-locked .input-cluster {
+        opacity: 0.72;
+      }
+
+      .input-label-block {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+
+      .input-name {
+        font-size: 0.94rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .input-sub {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .input-cluster {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .toggle-btn {
+        min-width: 54px;
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 3px;
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        border: 1px solid var(--border-subtle);
+        background: rgba(15, 23, 42, 0.8);
+        color: var(--text-muted);
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+      }
+
+      .toggle-btn[aria-pressed="true"] {
+        background: var(--cyan-soft);
+        border-color: var(--cyan);
+        color: var(--cyan);
+      }
+
+      .toggle-btn:disabled {
+        cursor: not-allowed;
+      }
+
+      .num-input {
+        width: 56px;
+        height: 36px;
+        padding: 0 6px;
+        text-align: center;
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-primary);
+        background: rgba(6, 9, 15, 0.85);
+        border: 1px solid var(--border-subtle);
+        border-radius: 3px;
+      }
+
+      .num-input:disabled {
+        cursor: not-allowed;
+        color: var(--text-secondary);
+      }
+
+      /* Slider styling */
+      .slider-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .slider-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .slider-title {
+        color: var(--text-muted);
+      }
+
+      .slider-val {
+        font-weight: 700;
+        color: var(--text-secondary);
+      }
+
+      .slider-val.pos {
+        color: var(--cyan);
+      }
+
+      .slider-val.neg {
+        color: var(--magenta);
+      }
+
+      .hud-range {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 20px;
+        margin: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .hud-range::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(
+          90deg,
+          rgba(244, 63, 142, 0.45) 0%,
+          rgba(148, 163, 184, 0.28) 50%,
+          rgba(34, 211, 238, 0.48) 100%
+        );
+      }
+
+      .hud-range::-moz-range-track {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(
+          90deg,
+          rgba(244, 63, 142, 0.45) 0%,
+          rgba(148, 163, 184, 0.28) 50%,
+          rgba(34, 211, 238, 0.48) 100%
+        );
+      }
+
+      .hud-range::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 14px;
+        height: 18px;
+        margin-top: -7px;
+        background: var(--text-primary);
+        border: 2px solid var(--cyan);
+        border-radius: 2px;
+        transition: transform 120ms ease, border-color 120ms ease;
+      }
+
+      .hud-range.is-neg::-webkit-slider-thumb {
+        border-color: var(--magenta);
+      }
+
+      .hud-range::-moz-range-thumb {
+        width: 14px;
+        height: 18px;
+        background: var(--text-primary);
+        border: 2px solid var(--cyan);
+        border-radius: 2px;
+        transition: transform 120ms ease, border-color 120ms ease;
+      }
+
+      .hud-range.is-neg::-moz-range-thumb {
+        border-color: var(--magenta);
+      }
+
+      .hud-range:hover::-webkit-slider-thumb {
+        transform: scale(1.1);
+      }
+
+      .term-output {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 5px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .term-value {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+      }
+
+      .term-value.pos {
+        color: var(--cyan);
+      }
+
+      .term-value.neg {
+        color: var(--magenta);
+      }
+
+      .contrib-track {
+        position: relative;
+        width: 64px;
+        height: 5px;
+        background: rgba(148, 163, 184, 0.14);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+
+      .contrib-center {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: rgba(233, 242, 251, 0.35);
+      }
+
+      .contrib-fill {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 0%;
+        transform-origin: left center;
+        transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          background-color 140ms ease;
+      }
+
+      /* Bias Row */
+      .bias-row {
+        display: grid;
+        grid-template-columns: minmax(155px, 1.05fr) minmax(160px, 1.6fr) 74px;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 12px;
+        margin-top: auto;
+        background: rgba(6, 9, 15, 0.62);
+        border-top: 1px solid var(--border-cyan);
+        border-right: 1px solid var(--border-subtle);
+        border-bottom: 1px solid var(--border-subtle);
+        border-left: 1px solid var(--border-subtle);
+        border-radius: 3px;
+      }
+
+      /* Column headers inside deck */
+      .deck-columns {
+        display: grid;
+        grid-template-columns: minmax(155px, 1.05fr) auto minmax(160px, 1.2fr) 74px;
+        gap: 12px;
+        padding: 0 12px;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--text-muted);
+      }
+
+      .deck-columns .col-right {
+        text-align: right;
+      }
+
+      /* Right Stage */
+      .stage-panel {
+        justify-content: space-between;
+      }
+
+      /* Neural Flow Diagram */
+      .network-stage {
+        position: relative;
+        width: 100%;
+        min-height: 215px;
+        background: rgba(6, 9, 15, 0.56);
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+
+      .network-svg {
+        display: block;
+        width: 100%;
+        height: 220px;
+      }
+
+      @keyframes signalFlow {
+        from {
+          stroke-dashoffset: 24;
+        }
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      .wire-pulse {
+        animation: signalFlow 1.2s linear infinite;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .wire-pulse {
+          animation: none;
+        }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
+
+      /* Decision Badge */
+      .decision-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 20px;
+        border-radius: 4px;
+        background: rgba(6, 9, 15, 0.72);
+        border: 1px solid var(--border-cyan);
+        transition: border-color 180ms ease, background-color 180ms ease;
+      }
+
+      .decision-card[data-outcome="ignore"] {
+        border-color: var(--border-cyan);
+        background: linear-gradient(120deg, rgba(34, 211, 238, 0.09), rgba(6, 9, 15, 0.76));
+      }
+
+      .decision-card[data-outcome="warn"] {
+        border-color: rgba(245, 185, 66, 0.55);
+        background: linear-gradient(120deg, rgba(245, 185, 66, 0.11), rgba(6, 9, 15, 0.76));
+      }
+
+      .decision-card[data-outcome="tase"] {
+        border-color: rgba(244, 63, 142, 0.65);
+        background: linear-gradient(120deg, rgba(244, 63, 142, 0.14), rgba(6, 9, 15, 0.76));
+      }
+
+      .decision-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .decision-icon-wrap {
+        width: 48px;
+        height: 48px;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid currentColor;
+        background: rgba(6, 9, 15, 0.55);
+        flex-shrink: 0;
+      }
+
+      .decision-card[data-outcome="ignore"] .decision-icon-wrap,
+      .decision-card[data-outcome="ignore"] .decision-word {
+        color: var(--cyan);
+      }
+
+      .decision-card[data-outcome="warn"] .decision-icon-wrap,
+      .decision-card[data-outcome="warn"] .decision-word {
+        color: var(--amber);
+      }
+
+      .decision-card[data-outcome="tase"] .decision-icon-wrap,
+      .decision-card[data-outcome="tase"] .decision-word {
+        color: var(--magenta);
+      }
+
+      .decision-kicker {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--text-muted);
+      }
+
+      .decision-word {
+        font-size: clamp(1.65rem, 3vw, 2.2rem);
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: 0.06em;
+      }
+
+      .decision-score-block {
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .score-label {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+      }
+
+      .score-big {
+        font-size: clamp(1.7rem, 3vw, 2.15rem);
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--text-primary);
+      }
+
+      /* Threshold Gauge Bar */
+      .gauge-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .gauge-labels {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+      }
+
+      .gauge-track {
+        position: relative;
+        height: 16px;
+        border-radius: 2px;
+        display: flex;
+        overflow: visible;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+      }
+
+      .zone {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: rgba(233, 242, 251, 0.78);
+      }
+
+      /* Domain: -8 to +12 (span = 20). Ignore: -8..2 (50%), Warn: 2..5 (15%), Tase: 5..12 (35%) */
+      .zone-ignore {
+        width: 50%;
+        background: rgba(34, 211, 238, 0.16);
+        border-right: 1px solid rgba(245, 185, 66, 0.65);
+      }
+
+      .zone-warn {
+        width: 15%;
+        background: rgba(245, 185, 66, 0.22);
+        border-right: 1px solid rgba(244, 63, 142, 0.75);
+      }
+
+      .zone-tase {
+        width: 35%;
+        background: rgba(244, 63, 142, 0.22);
+      }
+
+      .gauge-needle {
+        position: absolute;
+        top: -5px;
+        bottom: -5px;
+        left: 0%;
+        width: 3px;
+        background: #ffffff;
+        border-radius: 2px;
+        transform: translateX(-50%);
+        transition: left 180ms cubic-bezier(0.16, 1, 0.3, 1);
+        pointer-events: none;
+      }
+
+      .gauge-needle::before {
+        content: "";
+        position: absolute;
+        top: -6px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        border-top: 6px solid #ffffff;
+      }
+
+      .gauge-ticks {
+        position: relative;
+        height: 16px;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+      }
+
+      .tick {
+        position: absolute;
+        transform: translateX(-50%);
+        white-space: nowrap;
+      }
+
+      .tick-min {
+        left: 0%;
+        transform: translateX(0);
+      }
+
+      .tick-warn {
+        left: 50%;
+        color: var(--amber);
+      }
+
+      .tick-tase {
+        left: 65%;
+        color: var(--magenta);
+      }
+
+      .tick-max {
+        left: 100%;
+        transform: translateX(-100%);
+      }
+
+      /* Live Formula Box */
+      .formula-box {
+        padding: 14px 16px;
+        background: rgba(6, 9, 15, 0.65);
+        border: 1px solid var(--border-subtle);
+        border-radius: 3px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .formula-symbolic {
+        font-size: 0.76rem;
+        color: var(--text-muted);
+      }
+
+      .formula-live {
+        font-size: 0.88rem;
+        line-height: 1.55;
+        color: var(--text-primary);
+        word-break: break-word;
+      }
+
+      .formula-live .f-pos {
+        color: var(--cyan);
+      }
+
+      .formula-live .f-neg {
+        color: var(--magenta);
+      }
+
+      .formula-live .f-zero {
+        color: var(--text-muted);
+      }
+
+      .formula-live .f-res {
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .threshold-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--text-secondary);
+        padding-top: 4px;
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .legend-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 1px;
+        flex-shrink: 0;
+      }
+
+      /* Responsive */
+      @media (max-width: 980px) {
+        .hud-main {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .hud-shell {
+          padding: 14px 14px 24px;
+          gap: 14px;
+        }
+
+        .hud-header {
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .header-actions {
+          width: 100%;
+          justify-content: flex-start;
+        }
+
+        .deck-columns {
+          display: none;
+        }
+
+        .control-row {
+          grid-template-columns: 1fr auto;
+          gap: 10px;
+        }
+
+        .slider-group {
+          grid-column: 1 / -1;
+        }
+
+        .term-output {
+          grid-column: 1 / -1;
+          flex-direction: row;
+          justify-content: space-between;
+          align-items: center;
+          padding-top: 4px;
+          border-top: 1px dashed rgba(148, 163, 184, 0.16);
+        }
+
+        .bias-row {
+          grid-template-columns: 1fr;
+        }
+
+        .decision-card {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .decision-score-block {
+          text-align: left;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hud-shell">
+      <header class="hud-header">
+        <h1 class="brand-title">
+          <svg
+            class="brand-reticle"
+            viewBox="0 0 28 28"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="14" cy="14" r="9" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3" />
+            <circle cx="14" cy="14" r="2.5" fill="currentColor" />
+            <path d="M14 1v5M14 22v5M1 14h5M22 14h5" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          Perceptron Decision Demo
+        </h1>
+
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary" id="loadCaseBtn">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 3v12m0 0l-4-4m4 4l4-4" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            Load Test Case
+          </button>
+          <button type="button" class="btn btn-secondary" id="resetBtn">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 12a9 9 0 103-6.7L3 8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M3 3v5h5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            Reset
+          </button>
+        </div>
+      </header>
+
+      <main class="hud-main">
+        <!-- Left Zone: Inputs, Weights, Bias -->
+        <section class="panel panel-brackets" aria-label="Suspect inputs and perceptron controls">
+          <div class="panel-head">
+            <h2 class="panel-title">Suspect Inputs &amp; Weights</h2>
+            <span class="panel-meta">Weights -5 to +5</span>
+          </div>
+
+          <div class="scenario-bar" id="scenarioBar">
+            <div class="scenario-text">
+              <span>Scenario:</span>
+              <span class="scenario-name" id="scenarioName">Custom Input</span>
+            </div>
+            <button
+              type="button"
+              class="lock-toggle"
+              id="lockToggleBtn"
+              aria-pressed="false"
+              title="Lock or unlock suspect inputs while adjusting sliders"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" id="lockIcon">
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 017.5-1.9" stroke-linecap="round" />
+              </svg>
+              <span id="lockLabel">Unlocked</span>
+            </button>
+          </div>
+
+          <div class="deck-columns" aria-hidden="true">
+            <span>Input</span>
+            <span>0 / 1 Value</span>
+            <span>Weight (-5 to +5)</span>
+            <span class="col-right">x &times; w</span>
+          </div>
+
+          <div class="controls-list" id="controlsList"></div>
+
+          <div class="bias-row">
+            <div class="input-label-block">
+              <span class="input-name">Bias (b)</span>
+              <span class="input-sub">Baseline threshold shift</span>
+            </div>
+            <div class="slider-group">
+              <div class="slider-meta">
+                <span class="slider-title">Bias</span>
+                <span class="slider-val" id="biasVal">-0.5</span>
+              </div>
+              <input
+                type="range"
+                id="biasSlider"
+                class="hud-range"
+                min="-5"
+                max="5"
+                step="0.5"
+                value="-0.5"
+                aria-label="Bias slider"
+              />
+            </div>
+            <div class="term-output">
+              <span class="term-value" id="biasTerm">-0.5</span>
+              <div class="contrib-track" aria-hidden="true">
+                <div class="contrib-center"></div>
+                <div class="contrib-fill" id="biasBar"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Zone: Neural Flow, Decision Badge, Formula -->
+        <section class="panel panel-brackets stage-panel" aria-label="Live perceptron output and decision">
+          <div class="panel-head">
+            <h2 class="panel-title">Live Decision Readout</h2>
+            <span class="panel-meta">Single-Layer Perceptron</span>
+          </div>
+
+          <div class="network-stage" aria-label="Perceptron signal flow diagram">
+            <svg class="network-svg" id="networkSvg" viewBox="0 0 540 220" role="img" aria-label="Signal flow from four suspect inputs and bias into summation node and decision output">
+              <g id="svgWires"></g>
+              <g id="svgNodes"></g>
+            </svg>
+          </div>
+
+          <div class="decision-card" id="decisionCard" data-outcome="ignore" role="status" aria-live="polite">
+            <div class="decision-left">
+              <div class="decision-icon-wrap" id="decisionIcon" aria-hidden="true"></div>
+              <div>
+                <div class="decision-kicker">Drone Decision</div>
+                <div class="decision-word" id="decisionWord">IGNORE</div>
+              </div>
+            </div>
+            <div class="decision-score-block">
+              <div class="score-label">Total Score</div>
+              <div class="score-big" id="scoreBig">+1.0</div>
+            </div>
+          </div>
+
+          <div class="gauge-wrap">
+            <div class="gauge-labels">
+              <span>Score Scale</span>
+              <span id="gaugeHint">Below 2.0 &rarr; Ignore</span>
+            </div>
+            <div class="gauge-track" aria-hidden="true">
+              <div class="zone zone-ignore">IGNORE</div>
+              <div class="zone zone-warn">WARN</div>
+              <div class="zone zone-tase">TASE</div>
+              <div class="gauge-needle" id="gaugeNeedle"></div>
+            </div>
+            <div class="gauge-ticks" aria-hidden="true">
+              <span class="tick tick-min">-8</span>
+              <span class="tick tick-warn">2.0</span>
+              <span class="tick tick-tase">5.0</span>
+              <span class="tick tick-max">+12</span>
+            </div>
+          </div>
+
+          <div class="formula-box">
+            <div class="formula-symbolic">score = (inputs &times; weights) + bias</div>
+            <div class="formula-live" id="formulaLive"></div>
+            <div class="threshold-legend">
+              <span class="legend-item">
+                <span class="legend-dot" style="background: var(--cyan);"></span>
+                Ignore: &lt; 2.0
+              </span>
+              <span class="legend-item">
+                <span class="legend-dot" style="background: var(--amber);"></span>
+                Warn: 2.0 &ndash; 4.9
+              </span>
+              <span class="legend-item">
+                <span class="legend-dot" style="background: var(--magenta);"></span>
+                Tase: &ge; 5.0
+              </span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const THRESHOLD_WARN = 2.0;
+        const THRESHOLD_TASE = 5.0;
+        const GAUGE_MIN = -8.0;
+        const GAUGE_MAX = 12.0;
+
+        const INPUT_DEFS = [
+          { id: "weapon", label: "Weapon Spotted", short: "Weapon", symbol: "x1", wSymbol: "w1", defaultVal: 1, defaultWeight: 3.5 },
+          { id: "running", label: "Running Away", short: "Running", symbol: "x2", wSymbol: "w2", defaultVal: 0, defaultWeight: 2.0 },
+          { id: "crowd", label: "Crowd Nearby", short: "Crowd", symbol: "x3", wSymbol: "w3", defaultVal: 1, defaultWeight: -2.0 },
+          { id: "prior", label: "Prior Record", short: "Prior", symbol: "x4", wSymbol: "w4", defaultVal: 0, defaultWeight: 1.5 }
+        ];
+
+        const TEST_CASES = [
+          {
+            name: "1. Armed Suspect in Crowd",
+            values: { weapon: 1, running: 1, crowd: 1, prior: 0 }
+          },
+          {
+            name: "2. Fleeing Repeat Offender",
+            values: { weapon: 0, running: 1, crowd: 0, prior: 1 }
+          },
+          {
+            name: "3. Armed & Fleeing (Clear)",
+            values: { weapon: 1, running: 1, crowd: 0, prior: 1 }
+          },
+          {
+            name: "4. Calm Bystander",
+            values: { weapon: 0, running: 0, crowd: 1, prior: 0 }
+          }
+        ];
+
+        const DEFAULT_BIAS = -0.5;
+
+        const state = {
+          inputs: {},
+          weights: {},
+          bias: DEFAULT_BIAS,
+          locked: false,
+          testCaseIndex: -1,
+          scenarioLabel: "Custom Input"
+        };
+
+        const dom = {
+          controlsList: document.getElementById("controlsList"),
+          biasSlider: document.getElementById("biasSlider"),
+          biasVal: document.getElementById("biasVal"),
+          biasTerm: document.getElementById("biasTerm"),
+          biasBar: document.getElementById("biasBar"),
+          loadCaseBtn: document.getElementById("loadCaseBtn"),
+          resetBtn: document.getElementById("resetBtn"),
+          lockToggleBtn: document.getElementById("lockToggleBtn"),
+          lockLabel: document.getElementById("lockLabel"),
+          lockIcon: document.getElementById("lockIcon"),
+          scenarioBar: document.getElementById("scenarioBar"),
+          scenarioName: document.getElementById("scenarioName"),
+          svgWires: document.getElementById("svgWires"),
+          svgNodes: document.getElementById("svgNodes"),
+          decisionCard: document.getElementById("decisionCard"),
+          decisionIcon: document.getElementById("decisionIcon"),
+          decisionWord: document.getElementById("decisionWord"),
+          scoreBig: document.getElementById("scoreBig"),
+          gaugeNeedle: document.getElementById("gaugeNeedle"),
+          gaugeHint: document.getElementById("gaugeHint"),
+          formulaLive: document.getElementById("formulaLive")
+        };
+
+        const rowRefs = {};
+
+        const ICONS = {
+          ignore:
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+            '<path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z" stroke-linejoin="round"/>' +
+            '<path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>' +
+            "</svg>",
+          warn:
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+            '<path d="M12 3l9.5 16.5H2.5L12 3z" stroke-linejoin="round"/>' +
+            '<path d="M12 9.5v4.5M12 17h.01" stroke-linecap="round"/>' +
+            "</svg>",
+          tase:
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+            '<path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" stroke-linejoin="round"/>' +
+            "</svg>"
+        };
+
+        function formatSigned(num) {
+          const fixed = Number(num).toFixed(1);
+          if (Object.is(Number(fixed), -0) || Number(fixed) === 0) {
+            return "0.0";
+          }
+          return Number(fixed) > 0 ? "+" + fixed : fixed;
+        }
+
+        function formatPlain(num) {
+          const val = Number(num);
+          if (Number.isInteger(val)) return String(val);
+          return val.toFixed(1);
+        }
+
+        function clamp(num, min, max) {
+          return Math.min(max, Math.max(min, num));
+        }
+
+        function initDefaults() {
+          INPUT_DEFS.forEach(function (def) {
+            state.inputs[def.id] = def.defaultVal;
+            state.weights[def.id] = def.defaultWeight;
+          });
+          state.bias = DEFAULT_BIAS;
+          state.locked = false;
+          state.testCaseIndex = -1;
+          state.scenarioLabel = "Custom Input";
+        }
+
+        function buildControlRows() {
+          dom.controlsList.innerHTML = "";
+          INPUT_DEFS.forEach(function (def) {
+            const row = document.createElement("div");
+            row.className = "control-row";
+            row.id = "row-" + def.id;
+
+            const labelBlock = document.createElement("div");
+            labelBlock.className = "input-label-block";
+            labelBlock.innerHTML =
+              '<span class="input-name">' + def.label + "</span>" +
+              '<span class="input-sub">' + def.symbol + " &middot; " + def.wSymbol + "</span>";
+
+            const inputCluster = document.createElement("div");
+            inputCluster.className = "input-cluster";
+
+            const toggleBtn = document.createElement("button");
+            toggleBtn.type = "button";
+            toggleBtn.className = "toggle-btn";
+            toggleBtn.setAttribute("aria-label", "Toggle " + def.label);
+            toggleBtn.addEventListener("click", function () {
+              if (state.locked) return;
+              state.inputs[def.id] = state.inputs[def.id] > 0 ? 0 : 1;
+              state.scenarioLabel = "Custom Input";
+              render();
+            });
+
+            const numInput = document.createElement("input");
+            numInput.type = "number";
+            numInput.className = "num-input";
+            numInput.min = "0";
+            numInput.max = "1";
+            numInput.step = "0.1";
+            numInput.setAttribute("aria-label", def.label + " numeric value");
+            numInput.addEventListener("input", function () {
+              if (state.locked) return;
+              const parsed = parseFloat(numInput.value);
+              state.inputs[def.id] = Number.isNaN(parsed) ? 0 : clamp(parsed, 0, 1);
+              state.scenarioLabel = "Custom Input";
+              render(def.id);
+            });
+            numInput.addEventListener("blur", function () {
+              numInput.value = formatPlain(state.inputs[def.id]);
+            });
+
+            inputCluster.appendChild(toggleBtn);
+            inputCluster.appendChild(numInput);
+
+            const sliderGroup = document.createElement("div");
+            sliderGroup.className = "slider-group";
+
+            const sliderMeta = document.createElement("div");
+            sliderMeta.className = "slider-meta";
+            const sTitle = document.createElement("span");
+            sTitle.className = "slider-title";
+            sTitle.textContent = "Weight " + def.wSymbol;
+            const sVal = document.createElement("span");
+            sVal.className = "slider-val";
+            sliderMeta.appendChild(sTitle);
+            sliderMeta.appendChild(sVal);
+
+            const slider = document.createElement("input");
+            slider.type = "range";
+            slider.className = "hud-range";
+            slider.min = "-5";
+            slider.max = "5";
+            slider.step = "0.5";
+            slider.setAttribute("aria-label", def.label + " weight slider");
+            slider.addEventListener("input", function () {
+              state.weights[def.id] = parseFloat(slider.value);
+              render();
+            });
+
+            sliderGroup.appendChild(sliderMeta);
+            sliderGroup.appendChild(slider);
+
+            const termOut = document.createElement("div");
+            termOut.className = "term-output";
+            const termVal = document.createElement("span");
+            termVal.className = "term-value";
+            const track = document.createElement("div");
+            track.className = "contrib-track";
+            track.setAttribute("aria-hidden", "true");
+            track.innerHTML = '<div class="contrib-center"></div><div class="contrib-fill"></div>';
+            const barFill = track.querySelector(".contrib-fill");
+            termOut.appendChild(termVal);
+            termOut.appendChild(track);
+
+            row.appendChild(labelBlock);
+            row.appendChild(inputCluster);
+            row.appendChild(sliderGroup);
+            row.appendChild(termOut);
+            dom.controlsList.appendChild(row);
+
+            rowRefs[def.id] = {
+              row: row,
+              toggleBtn: toggleBtn,
+              numInput: numInput,
+              slider: slider,
+              sVal: sVal,
+              termVal: termVal,
+              barFill: barFill
+            };
+          });
+        }
+
+        function setBar(fillEl, value, maxAbs) {
+          const ratio = clamp(Math.abs(value) / maxAbs, 0, 1);
+          const halfPct = ratio * 50;
+          fillEl.style.width = halfPct.toFixed(1) + "%";
+          if (value > 0) {
+            fillEl.style.left = "50%";
+            fillEl.style.backgroundColor = "var(--cyan)";
+          } else if (value < 0) {
+            fillEl.style.left = (50 - halfPct).toFixed(1) + "%";
+            fillEl.style.backgroundColor = "var(--magenta)";
+          } else {
+            fillEl.style.left = "50%";
+            fillEl.style.width = "0%";
+          }
+        }
+
+        function renderNetwork(contributions, totalScore, outcome) {
+          const inputY = [34, 82, 130, 178];
+          const inX = 96;
+          const sumX = 310;
+          const sumY = 106;
+          const outX = 468;
+          const outY = 106;
+          const biasX = 310;
+          const biasY = 192;
+
+          let wiresHtml = "";
+          let nodesHtml = "";
+
+          INPUT_DEFS.forEach(function (def, i) {
+            const xVal = state.inputs[def.id];
+            const wVal = state.weights[def.id];
+            const contrib = contributions[def.id];
+            const y = inputY[i];
+
+            const isActive = xVal > 0 && wVal !== 0;
+            const strokeColor = !isActive
+              ? "rgba(148, 163, 184, 0.22)"
+              : wVal > 0
+                ? "#22d3ee"
+                : "#f43f8e";
+            const strokeWidth = isActive ? 1.5 + (Math.abs(wVal) / 5) * 3.5 : 1.2;
+            const midX = (inX + sumX) / 2;
+            const d = "M " + (inX + 26) + " " + y + " C " + midX + " " + y + ", " + midX + " " + sumY + ", " + (sumX - 36) + " " + sumY;
+
+            wiresHtml +=
+              '<path d="' + d + '" fill="none" stroke="' + strokeColor + '" stroke-opacity="' + (isActive ? "0.55" : "0.7") + '" stroke-width="' + strokeWidth.toFixed(1) + '" />';
+            if (isActive) {
+              wiresHtml +=
+                '<path class="wire-pulse" d="' + d + '" fill="none" stroke="' + strokeColor + '" stroke-width="' + Math.max(1.4, strokeWidth * 0.65).toFixed(1) + '" stroke-dasharray="6 18" stroke-linecap="round" />';
+            }
+
+            // Input node
+            const nodeBorder = xVal > 0 ? "#22d3ee" : "rgba(148, 163, 184, 0.35)";
+            const nodeFill = xVal > 0 ? "rgba(34, 211, 238, 0.14)" : "rgba(11, 16, 26, 0.95)";
+            nodesHtml +=
+              '<g transform="translate(' + inX + "," + y + ')">' +
+              '<rect x="-82" y="-17" width="108" height="34" rx="3" fill="' + nodeFill + '" stroke="' + nodeBorder + '" stroke-width="1.2" />' +
+              '<text x="-72" y="4" fill="#e9f2fb" font-family="var(--font-display)" font-size="12" font-weight="600">' + def.short + "</text>" +
+              '<text x="18" y="4" text-anchor="end" fill="' + (xVal > 0 ? "#22d3ee" : "#6e839b") + '" font-family="var(--font-mono)" font-size="12" font-weight="700">' + formatPlain(xVal) + "</text>" +
+              "</g>";
+
+            // Inline weight badge near wire start
+            const tagX = 166;
+            const tagY = y + (sumY - y) * 0.18;
+            const tagColor = wVal > 0 ? "#22d3ee" : wVal < 0 ? "#f43f8e" : "#6e839b";
+            nodesHtml +=
+              '<rect x="' + (tagX - 24) + '" y="' + (tagY - 9) + '" width="48" height="18" rx="2" fill="#06090f" stroke="rgba(148,163,184,0.22)" stroke-width="1" />' +
+              '<text x="' + tagX + '" y="' + (tagY + 4) + '" text-anchor="middle" fill="' + tagColor + '" font-family="var(--font-mono)" font-size="10.5" font-weight="700">' + formatSigned(wVal) + "</text>";
+
+            // Contribution subtle tick only if active
+            if (isActive && Math.abs(contrib) > 0) {
+              const cx = 236;
+              const cy = y + (sumY - y) * 0.62;
+              nodesHtml +=
+                '<text x="' + cx + '" y="' + (cy - 5) + '" text-anchor="middle" fill="' + tagColor + '" font-family="var(--font-mono)" font-size="9.5" opacity="0.85">' + formatSigned(contrib) + "</text>";
+            }
+          });
+
+          // Bias wire
+          const biasColor = state.bias > 0 ? "#22d3ee" : state.bias < 0 ? "#f43f8e" : "rgba(148,163,184,0.35)";
+          wiresHtml +=
+            '<line x1="' + biasX + '" y1="' + (biasY - 14) + '" x2="' + sumX + '" y2="' + (sumY + 36) + '" stroke="' + biasColor + '" stroke-width="1.8" stroke-dasharray="4 3" />';
+          nodesHtml +=
+            '<g transform="translate(' + biasX + "," + biasY + ')">' +
+            '<rect x="-46" y="-14" width="92" height="28" rx="3" fill="#0b101a" stroke="' + biasColor + '" stroke-width="1.2" />' +
+            '<text x="0" y="4" text-anchor="middle" fill="' + biasColor + '" font-family="var(--font-mono)" font-size="11" font-weight="700">b ' + formatSigned(state.bias) + "</text>" +
+            "</g>";
+
+          // Outcome color
+          const outColor = outcome === "tase" ? "#f43f8e" : outcome === "warn" ? "#f5b942" : "#22d3ee";
+          const outText = outcome.toUpperCase();
+
+          // Output wire
+          wiresHtml +=
+            '<line x1="' + (sumX + 36) + '" y1="' + sumY + '" x2="' + (outX - 48) + '" y2="' + outY + '" stroke="' + outColor + '" stroke-width="2.6" />' +
+            '<polygon points="' + (outX - 44) + "," + outY + " " + (outX - 53) + "," + (outY - 5) + " " + (outX - 53) + "," + (outY + 5) + '" fill="' + outColor + '" />';
+
+          // Central Summation Reticle Node
+          nodesHtml +=
+            '<g transform="translate(' + sumX + "," + sumY + ')">' +
+            '<circle r="39" fill="none" stroke="' + outColor + '" stroke-opacity="0.32" stroke-width="1.2" stroke-dasharray="5 4" />' +
+            '<circle r="32" fill="#06090f" stroke="' + outColor + '" stroke-width="2" />' +
+            '<text x="0" y="-7" text-anchor="middle" fill="#9cb0c6" font-family="var(--font-mono)" font-size="13" font-weight="700">&Sigma;</text>' +
+            '<text x="0" y="13" text-anchor="middle" fill="#e9f2fb" font-family="var(--font-mono)" font-size="14" font-weight="700">' + formatSigned(totalScore) + "</text>" +
+            "</g>";
+
+          // Output node
+          nodesHtml +=
+            '<g transform="translate(' + outX + "," + outY + ')">' +
+            '<rect x="-42" y="-24" width="96" height="48" rx="4" fill="#06090f" stroke="' + outColor + '" stroke-width="2" />' +
+            '<text x="6" y="-5" text-anchor="middle" fill="#6e839b" font-family="var(--font-mono)" font-size="9.5">ACTION</text>' +
+            '<text x="6" y="14" text-anchor="middle" fill="' + outColor + '" font-family="var(--font-display)" font-size="15" font-weight="700" letter-spacing="0.06em">' + outText + "</text>" +
+            "</g>";
+
+          dom.svgWires.innerHTML = wiresHtml;
+          dom.svgNodes.innerHTML = nodesHtml;
+        }
+
+        function render(skipNumInputId) {
+          let totalScore = 0;
+          const contributions = {};
+          const formulaParts = [];
+
+          INPUT_DEFS.forEach(function (def) {
+            const xVal = state.inputs[def.id];
+            const wVal = state.weights[def.id];
+            const contrib = xVal * wVal;
+            contributions[def.id] = contrib;
+            totalScore += contrib;
+
+            const ref = rowRefs[def.id];
+            ref.row.classList.toggle("is-active", xVal > 0);
+            ref.row.classList.toggle("is-negative", wVal < 0);
+            ref.row.classList.toggle("is-locked", state.locked);
+
+            ref.toggleBtn.setAttribute("aria-pressed", xVal > 0 ? "true" : "false");
+            ref.toggleBtn.textContent = xVal > 0 ? "ON" : "OFF";
+            ref.toggleBtn.disabled = state.locked;
+
+            if (skipNumInputId !== def.id) {
+              ref.numInput.value = formatPlain(xVal);
+            }
+            ref.numInput.disabled = state.locked;
+
+            ref.slider.value = String(wVal);
+            ref.slider.classList.toggle("is-neg", wVal < 0);
+            ref.sVal.textContent = formatSigned(wVal);
+            ref.sVal.className = "slider-val" + (wVal > 0 ? " pos" : wVal < 0 ? " neg" : "");
+
+            ref.termVal.textContent = formatSigned(contrib);
+            ref.termVal.className = "term-value" + (contrib > 0 ? " pos" : contrib < 0 ? " neg" : "");
+            setBar(ref.barFill, contrib, 5);
+
+            const cls = contrib > 0 ? "f-pos" : contrib < 0 ? "f-neg" : "f-zero";
+            formulaParts.push(
+              '<span class="' + cls + '">(' + formatPlain(xVal) + "&times;" + formatSigned(wVal) + ")</span>"
+            );
+          });
+
+          totalScore += state.bias;
+
+          // Bias controls
+          dom.biasSlider.value = String(state.bias);
+          dom.biasSlider.classList.toggle("is-neg", state.bias < 0);
+          dom.biasVal.textContent = formatSigned(state.bias);
+          dom.biasVal.className = "slider-val" + (state.bias > 0 ? " pos" : state.bias < 0 ? " neg" : "");
+          dom.biasTerm.textContent = formatSigned(state.bias);
+          dom.biasTerm.className = "term-value" + (state.bias > 0 ? " pos" : state.bias < 0 ? " neg" : "");
+          setBar(dom.biasBar, state.bias, 5);
+
+          // Lock & scenario bar
+          dom.scenarioName.textContent = state.scenarioLabel;
+          dom.scenarioBar.classList.toggle("is-locked", state.locked);
+          dom.lockToggleBtn.setAttribute("aria-pressed", state.locked ? "true" : "false");
+          dom.lockLabel.textContent = state.locked ? "Locked" : "Unlocked";
+          dom.lockIcon.innerHTML = state.locked
+            ? '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4" stroke-linecap="round"/>'
+            : '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.5-1.9" stroke-linecap="round"/>';
+
+          // Decision outcome
+          let outcome = "ignore";
+          let hint = "Below 2.0 \u2192 Ignore";
+          if (totalScore >= THRESHOLD_TASE) {
+            outcome = "tase";
+            hint = "5.0 or higher \u2192 Tase";
+          } else if (totalScore >= THRESHOLD_WARN) {
+            outcome = "warn";
+            hint = "2.0 to 4.9 \u2192 Warn";
+          }
+
+          dom.decisionCard.setAttribute("data-outcome", outcome);
+          dom.decisionIcon.innerHTML = ICONS[outcome];
+          dom.decisionWord.textContent = outcome.toUpperCase();
+          dom.scoreBig.textContent = formatSigned(totalScore);
+          dom.gaugeHint.textContent = hint;
+
+          const needlePct = ((clamp(totalScore, GAUGE_MIN, GAUGE_MAX) - GAUGE_MIN) / (GAUGE_MAX - GAUGE_MIN)) * 100;
+          dom.gaugeNeedle.style.left = needlePct.toFixed(1) + "%";
+
+          const bCls = state.bias > 0 ? "f-pos" : state.bias < 0 ? "f-neg" : "f-zero";
+          dom.formulaLive.innerHTML =
+            formulaParts.join(" + ") +
+            ' + <span class="' + bCls + '">(' + formatSigned(state.bias) + ")</span>" +
+            ' = <span class="f-res">' + formatSigned(totalScore) + "</span>";
+
+          renderNetwork(contributions, totalScore, outcome);
+        }
+
+        // Event wiring
+        dom.biasSlider.addEventListener("input", function () {
+          state.bias = parseFloat(dom.biasSlider.value);
+          render();
+        });
+
+        dom.lockToggleBtn.addEventListener("click", function () {
+          state.locked = !state.locked;
+          render();
+        });
+
+        dom.loadCaseBtn.addEventListener("click", function () {
+          state.testCaseIndex = (state.testCaseIndex + 1) % TEST_CASES.length;
+          const tc = TEST_CASES[state.testCaseIndex];
+          INPUT_DEFS.forEach(function (def) {
+            state.inputs[def.id] = tc.values[def.id];
+          });
+          state.locked = true;
+          state.scenarioLabel = tc.name;
+          render();
+        });
+
+        dom.resetBtn.addEventListener("click", function () {
+          initDefaults();
+          render();
+        });
+
+        initDefaults();
+        buildControlRows();
+        render();
+      })();
+    </script>
+  </body>
+</html>
