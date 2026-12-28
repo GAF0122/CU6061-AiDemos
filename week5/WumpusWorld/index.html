@@ -23,6 +23,1582 @@
     />
     <style>
       :root {
+        --bg-canvas: #0b1120;
+        --bg-surface: #131c31;
+        --bg-cell: #162038;
+        --bg-cell-hover: #1c2946;
+        --bg-visited: #192540;
+
+        --border-subtle: #23304c;
+        --border-strong: #35476b;
+
+        --text-primary: #f1f5f9;
+        --text-secondary: #94a3b8;
+        --text-muted: #64748b;
+
+        --accent-primary: #2563eb;
+        --accent-primary-hover: #3b82f6;
+        --accent-ring: #38bdf8;
+        --accent-soft: #172554;
+
+        --safe-fg: #34d399;
+        --safe-bg: #0c2924;
+        --safe-border: #175447;
+
+        --pit-fg: #fbbf24;
+        --pit-bg: #2a1f0b;
+        --pit-border: #5c4213;
+
+        --wumpus-fg: #c4b5fd;
+        --wumpus-bg: #20183a;
+        --wumpus-border: #433275;
+
+        --confirmed-fg: #fb7185;
+        --confirmed-bg: #31141e;
+        --confirmed-border: #692639;
+
+        --gold-fg: #facc15;
+
+        --font-sans: 'Plus Jakarta Sans', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+        --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+        --radius-panel: 12px;
+        --radius-cell: 8px;
+        --radius-btn: 7px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Compact Top Bar */
+      .topbar {
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-subtle);
+        flex-shrink: 0;
+      }
+
+      .topbar-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .brand {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .topbar-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+      }
+
+      .divider-v {
+        width: 1px;
+        height: 20px;
+        background: var(--border-subtle);
+        margin: 0 4px;
+        flex-shrink: 0;
+      }
+
+      .score-readout {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 6px;
+        padding: 0 4px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .score-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      .score-value {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--text-primary);
+        min-width: 4ch;
+        text-align: right;
+      }
+
+      .score-value.won {
+        color: var(--safe-fg);
+      }
+
+      .score-value.stopped {
+        color: var(--pit-fg);
+      }
+
+      .score-value.dead {
+        color: var(--confirmed-fg);
+      }
+
+      /* Buttons */
+      button {
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        min-height: 36px;
+        padding: 6px 14px;
+        border-radius: var(--radius-btn);
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-cell);
+        color: var(--text-primary);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      button:hover:not(:disabled) {
+        background: var(--bg-cell-hover);
+        border-color: var(--border-strong);
+      }
+
+      button:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+
+      button:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
+
+      button:focus-visible {
+        outline: 2px solid var(--accent-ring);
+        outline-offset: 2px;
+      }
+
+      .btn-primary {
+        background: var(--accent-primary);
+        border-color: var(--accent-primary);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--accent-primary-hover);
+        border-color: var(--accent-primary-hover);
+      }
+
+      .btn-active {
+        background: var(--accent-soft);
+        border-color: var(--accent-ring);
+        color: var(--accent-ring);
+      }
+
+      .btn-small {
+        min-height: 32px;
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+
+      /* Focused Two-Column Workspace */
+      .workspace {
+        max-width: 1120px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 24px 20px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 330px;
+        gap: 24px;
+        align-items: start;
+        flex: 1;
+      }
+
+      .panel {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-panel);
+        padding: 18px;
+      }
+
+      /* Left Panel Header: compact position, percepts, and peek toggle */
+      .grid-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+        min-height: 32px;
+      }
+
+      .status-line {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        color: var(--text-secondary);
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .status-pos {
+        font-family: var(--font-mono);
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .percept-inline {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .percept-inline .p-on-stench {
+        color: var(--wumpus-fg);
+        font-weight: 600;
+      }
+
+      .percept-inline .p-on-breeze {
+        color: var(--pit-fg);
+        font-weight: 600;
+      }
+
+      .percept-inline .p-on-glitter {
+        color: var(--gold-fg);
+        font-weight: 600;
+      }
+
+      .percept-inline .p-on-alert {
+        color: var(--confirmed-fg);
+        font-weight: 600;
+      }
+
+      .status-flag {
+        font-weight: 600;
+      }
+
+      .status-flag.won {
+        color: var(--safe-fg);
+      }
+
+      .status-flag.stopped {
+        color: var(--pit-fg);
+      }
+
+      .status-flag.dead {
+        color: var(--confirmed-fg);
+      }
+
+      /* Single 4x4 Knowledge Grid */
+      .board-frame {
+        display: grid;
+        grid-template-columns: 22px 1fr;
+        grid-template-rows: 1fr 22px;
+        gap: 8px;
+      }
+
+      .y-axis {
+        display: grid;
+        grid-template-rows: repeat(4, 1fr);
+        align-items: center;
+        justify-items: center;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-muted);
+      }
+
+      .x-axis {
+        grid-column: 2;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        align-items: center;
+        justify-items: center;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-muted);
+      }
+
+      .grid-4x4 {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-rows: repeat(4, minmax(112px, 1fr));
+        gap: 8px;
+      }
+
+      .kb-cell {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 9px 10px;
+        min-height: 112px;
+        border-radius: var(--radius-cell);
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-cell);
+        color: var(--text-primary);
+        cursor: default;
+        transition: border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .kb-cell.state-visited {
+        background: var(--bg-visited);
+        border-color: var(--border-strong);
+      }
+
+      .kb-cell.state-ok {
+        background: var(--safe-bg);
+        border-color: var(--safe-border);
+      }
+
+      .kb-cell.state-possible-pit {
+        background: var(--pit-bg);
+        border-color: var(--pit-border);
+      }
+
+      .kb-cell.state-possible-wumpus {
+        background: var(--wumpus-bg);
+        border-color: var(--wumpus-border);
+      }
+
+      .kb-cell.state-confirmed {
+        background: var(--confirmed-bg);
+        border-color: var(--confirmed-border);
+      }
+
+      .kb-cell.is-agent {
+        box-shadow: inset 0 0 0 2px var(--accent-ring);
+        border-color: var(--accent-ring);
+      }
+
+      .cell-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+      }
+
+      .cell-coord {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .cell-percepts-mini {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        display: inline-flex;
+        gap: 4px;
+      }
+
+      .cell-percepts-mini .mp-s {
+        color: var(--wumpus-fg);
+      }
+
+      .cell-percepts-mini .mp-b {
+        color: var(--pit-fg);
+      }
+
+      .cell-percepts-mini .mp-g {
+        color: var(--gold-fg);
+      }
+
+      .cell-center {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 44px;
+      }
+
+      .agent-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        color: var(--accent-ring);
+        font-weight: 700;
+        font-size: 13px;
+      }
+
+      .kb-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .kb-tag.tag-v {
+        color: var(--text-secondary);
+      }
+
+      .kb-tag.tag-ok {
+        color: var(--safe-fg);
+      }
+
+      .kb-tag.tag-p-maybe {
+        color: var(--pit-fg);
+      }
+
+      .kb-tag.tag-p-sure {
+        color: var(--confirmed-fg);
+      }
+
+      .kb-tag.tag-w-maybe {
+        color: var(--wumpus-fg);
+      }
+
+      .kb-tag.tag-w-sure {
+        color: var(--confirmed-fg);
+      }
+
+      .kb-tag.tag-unknown {
+        color: #475569;
+        font-weight: 400;
+      }
+
+      .cell-bottom {
+        min-height: 15px;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        letter-spacing: 0.01em;
+        color: var(--text-secondary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-top: 1px solid transparent;
+        padding-top: 2px;
+      }
+
+      .cell-bottom.revealed {
+        border-top-color: rgba(148, 163, 184, 0.16);
+      }
+
+      .cell-bottom .t-pit {
+        color: var(--confirmed-fg);
+        font-weight: 600;
+      }
+
+      .cell-bottom .t-wumpus {
+        color: var(--wumpus-fg);
+        font-weight: 600;
+      }
+
+      .cell-bottom .t-gold {
+        color: var(--gold-fg);
+        font-weight: 600;
+      }
+
+      /* Right Panel: Narrow Scrollable 1-Line Explanation Log */
+      .log-panel {
+        display: flex;
+        flex-direction: column;
+        height: 552px;
+      }
+
+      .log-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 12px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid var(--border-subtle);
+        flex-shrink: 0;
+      }
+
+      .log-title {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .log-step-count {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .log-feed {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        padding-right: 4px;
+      }
+
+      .log-feed::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      .log-feed::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      .log-feed::-webkit-scrollbar-thumb {
+        background: var(--border-strong);
+        border-radius: 3px;
+      }
+
+      .log-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 8px 4px;
+        border-bottom: 1px solid rgba(35, 48, 76, 0.7);
+        font-size: 12.5px;
+        line-height: 1.4;
+        color: var(--text-secondary);
+      }
+
+      .log-row:last-child {
+        border-bottom: none;
+      }
+
+      .log-row.latest {
+        color: var(--text-primary);
+      }
+
+      .log-step-num {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        flex-shrink: 0;
+        min-width: 24px;
+      }
+
+      .log-row.latest .log-step-num {
+        color: var(--accent-ring);
+      }
+
+      .log-row.outcome-won .log-text {
+        color: var(--safe-fg);
+        font-weight: 600;
+      }
+
+      .log-row.outcome-stopped .log-text {
+        color: var(--pit-fg);
+        font-weight: 600;
+      }
+
+      .log-row.outcome-dead .log-text {
+        color: var(--confirmed-fg);
+        font-weight: 600;
+      }
+
+      @media (max-width: 900px) {
+        .workspace {
+          grid-template-columns: 1fr;
+          padding: 16px;
+          gap: 16px;
+        }
+        .log-panel {
+          height: 260px;
+        }
+        .topbar-inner {
+          flex-wrap: wrap;
+          gap: 10px;
+          padding: 12px 16px;
+        }
+        .topbar-controls {
+          flex-wrap: wrap;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .grid-4x4 {
+          grid-template-rows: repeat(4, minmax(84px, 1fr));
+          gap: 6px;
+        }
+        .kb-cell {
+          min-height: 84px;
+          padding: 6px;
+        }
+        .status-line {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="brand">Wumpus World</span>
+        <div class="topbar-controls">
+          <button id="btn-classic" type="button" class="btn-active">Load Classic</button>
+          <button id="btn-random" type="button">Random World</button>
+          <button id="btn-step" type="button" class="btn-primary">Step</button>
+          <button id="btn-reset" type="button">Reset</button>
+          <span class="divider-v" aria-hidden="true"></span>
+          <div class="score-readout" aria-live="polite">
+            <span class="score-label">Score</span>
+            <span id="stat-score" class="score-value">0</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel" aria-label="Knowledge Grid">
+        <div class="grid-header">
+          <div class="status-line">
+            <span id="status-pos" class="status-pos">[1,1] →</span>
+            <span aria-hidden="true">·</span>
+            <span id="percept-inline" class="percept-inline">No Stench, Breeze, Glitter</span>
+            <span id="status-flag" class="status-flag"></span>
+          </div>
+          <button id="btn-reveal" type="button" class="btn-small" aria-pressed="false">
+            Show True World
+          </button>
+        </div>
+
+        <div class="board-frame">
+          <div class="y-axis" aria-hidden="true">
+            <span>4</span>
+            <span>3</span>
+            <span>2</span>
+            <span>1</span>
+          </div>
+          <div id="kb-grid" class="grid-4x4" role="grid" aria-label="4 by 4 Knowledge Grid"></div>
+          <div class="x-axis" aria-hidden="true">
+            <span>1</span>
+            <span>2</span>
+            <span>3</span>
+            <span>4</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel log-panel" aria-label="Explanation Log">
+        <div class="log-header">
+          <h2 class="log-title">Explanation Log</h2>
+          <span id="log-count" class="log-step-count">0 steps</span>
+        </div>
+        <div id="log-feed" class="log-feed" aria-live="polite"></div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+
+        const GRID_SIZE = 4;
+
+        // 0 = East (+x), 1 = North (+y), 2 = West (-x), 3 = South (-y)
+        const DIRS = [
+          { name: 'East', dx: 1, dy: 0, arrow: '→' },
+          { name: 'North', dx: 0, dy: 1, arrow: '↑' },
+          { name: 'West', dx: -1, dy: 0, arrow: '←' },
+          { name: 'South', dx: 0, dy: -1, arrow: '↓' }
+        ];
+
+        const ICONS = {
+          agent:
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
+          ok:
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+          pit:
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="14" rx="8" ry="4"/><path d="M6 12c1.5-2.5 10.5-2.5 12 0"/></svg>',
+          wumpus:
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7 8 11c1.2-.8 2.6-1.2 4-1.2s2.8.4 4 1.2l3-4"/><circle cx="9.5" cy="14" r="1"/><circle cx="14.5" cy="14" r="1"/><path d="M8 18h8"/></svg>'
+        };
+
+        let state = null;
+        let revealTrueWorld = false;
+        let lastWorldSeed = null;
+
+        function coordKey(x, y) {
+          return x + ',' + y;
+        }
+
+        function coordLabel(x, y) {
+          return '[' + x + ',' + y + ']';
+        }
+
+        function getNeighbors(x, y) {
+          const out = [];
+          for (let i = 0; i < DIRS.length; i++) {
+            const nx = x + DIRS[i].dx;
+            const ny = y + DIRS[i].dy;
+            if (nx >= 1 && nx <= GRID_SIZE && ny >= 1 && ny <= GRID_SIZE) {
+              out.push({ x: nx, y: ny, dirIndex: i });
+            }
+          }
+          return out;
+        }
+
+        function createTextbookWorld() {
+          return {
+            mode: 'classic',
+            wumpus: { x: 1, y: 3, alive: true },
+            gold: { x: 2, y: 3, grabbed: false },
+            pits: [
+              { x: 3, y: 1 },
+              { x: 3, y: 3 },
+              { x: 4, y: 4 }
+            ]
+          };
+        }
+
+        function createRandomWorld() {
+          const candidates = [];
+          for (let x = 1; x <= GRID_SIZE; x++) {
+            for (let y = 1; y <= GRID_SIZE; y++) {
+              if (x === 1 && y === 1) continue;
+              candidates.push({ x, y });
+            }
+          }
+
+          const randIdx = (n) => Math.floor(Math.random() * n);
+          const wumpusPos = candidates[randIdx(candidates.length)];
+          const goldPos = candidates[randIdx(candidates.length)];
+
+          const pits = [];
+          for (const c of candidates) {
+            if (c.x === goldPos.x && c.y === goldPos.y) continue;
+            if (Math.random() < 0.2) {
+              pits.push({ x: c.x, y: c.y });
+            }
+          }
+
+          if (pits.length === 0) {
+            const pool = candidates.filter(
+              (c) =>
+                !(c.x === goldPos.x && c.y === goldPos.y) &&
+                !(c.x === wumpusPos.x && c.y === wumpusPos.y)
+            );
+            for (let i = 0; i < 2 && pool.length > 0; i++) {
+              pits.push(pool.splice(randIdx(pool.length), 1)[0]);
+            }
+          }
+
+          return {
+            mode: 'random',
+            wumpus: { x: wumpusPos.x, y: wumpusPos.y, alive: true },
+            gold: { x: goldPos.x, y: goldPos.y, grabbed: false },
+            pits
+          };
+        }
+
+        function cloneWorld(w) {
+          return {
+            mode: w.mode,
+            wumpus: { ...w.wumpus },
+            gold: { ...w.gold },
+            pits: w.pits.map((p) => ({ ...p }))
+          };
+        }
+
+        function hasPitAt(world, x, y) {
+          return world.pits.some((p) => p.x === x && p.y === y);
+        }
+
+        function hasLiveWumpusAt(world, x, y) {
+          return world.wumpus.alive && world.wumpus.x === x && world.wumpus.y === y;
+        }
+
+        function hasGoldAt(world, x, y) {
+          return !world.gold.grabbed && world.gold.x === x && world.gold.y === y;
+        }
+
+        function computePercept(world, x, y, bump = false, scream = false) {
+          const neighbors = getNeighbors(x, y);
+          const stench =
+            neighbors.some(
+              (n) => world.wumpus.x === n.x && world.wumpus.y === n.y && world.wumpus.alive
+            ) ||
+            (world.wumpus.x === x && world.wumpus.y === y && world.wumpus.alive);
+          const breeze = neighbors.some((n) => hasPitAt(world, n.x, n.y));
+          const glitter = hasGoldAt(world, x, y);
+          return { stench, breeze, glitter, bump, scream };
+        }
+
+        function createEmptyKB() {
+          const cells = {};
+          for (let x = 1; x <= GRID_SIZE; x++) {
+            for (let y = 1; y <= GRID_SIZE; y++) {
+              cells[coordKey(x, y)] = {
+                x,
+                y,
+                visited: false,
+                percept: null,
+                pitStatus: 'unknown', // 'unknown' | 'no' | 'possible' | 'confirmed'
+                wumpusStatus: 'unknown', // 'unknown' | 'no' | 'possible' | 'confirmed'
+                pitReason: '',
+                wumpusReason: '',
+                okLogged: false
+              };
+            }
+          }
+          const start = cells[coordKey(1, 1)];
+          start.pitStatus = 'no';
+          start.wumpusStatus = 'no';
+          start.pitReason = 'start square';
+          start.wumpusReason = 'start square';
+          start.okLogged = true;
+          return { cells };
+        }
+
+        function isOK(cell) {
+          return cell.pitStatus === 'no' && cell.wumpusStatus === 'no';
+        }
+
+        function isSafeToEnter(cell) {
+          return cell.visited || isOK(cell);
+        }
+
+        // TELL: record percept and run fixed-point propositional inference
+        function tellPercept(kb, x, y, percept) {
+          const notes = [];
+          const noteSet = new Set();
+          const addNote = (msg) => {
+            if (!noteSet.has(msg)) {
+              noteSet.add(msg);
+              notes.push(msg);
+            }
+          };
+
+          const current = kb.cells[coordKey(x, y)];
+          current.visited = true;
+          current.percept = { ...percept };
+
+          if (current.pitStatus !== 'no') {
+            current.pitStatus = 'no';
+            current.pitReason = 'visited safely';
+          }
+          if (current.wumpusStatus !== 'no') {
+            current.wumpusStatus = 'no';
+            current.wumpusReason = 'visited safely';
+          }
+          current.okLogged = true;
+
+          let changed = true;
+          let guard = 0;
+          while (changed && guard < 32) {
+            changed = false;
+            guard++;
+
+            const visitedCells = Object.values(kb.cells).filter((c) => c.visited && c.percept);
+
+            // Rule A: No Breeze -> pit-free neighbors; No Stench -> Wumpus-free neighbors
+            for (const vc of visitedCells) {
+              const neighbors = getNeighbors(vc.x, vc.y);
+              if (!vc.percept.breeze) {
+                for (const nb of neighbors) {
+                  const nCell = kb.cells[coordKey(nb.x, nb.y)];
+                  if (nCell.pitStatus !== 'no') {
+                    nCell.pitStatus = 'no';
+                    nCell.pitReason = 'no Breeze at ' + coordLabel(vc.x, vc.y);
+                    changed = true;
+                  }
+                }
+              }
+              if (!vc.percept.stench) {
+                for (const nb of neighbors) {
+                  const nCell = kb.cells[coordKey(nb.x, nb.y)];
+                  if (nCell.wumpusStatus !== 'no') {
+                    nCell.wumpusStatus = 'no';
+                    nCell.wumpusReason = 'no Stench at ' + coordLabel(vc.x, vc.y);
+                    changed = true;
+                  }
+                }
+              }
+            }
+
+            // Rule B: Single Wumpus uniqueness & intersection across stench squares
+            const stenchCells = visitedCells.filter((vc) => vc.percept.stench);
+            if (stenchCells.length > 0) {
+              for (const cell of Object.values(kb.cells)) {
+                if (cell.wumpusStatus === 'no') continue;
+                const adjAll = stenchCells.every(
+                  (sc) => Math.abs(sc.x - cell.x) + Math.abs(sc.y - cell.y) === 1
+                );
+                if (!adjAll) {
+                  cell.wumpusStatus = 'no';
+                  cell.wumpusReason = 'not adjacent to all Stenches';
+                  changed = true;
+                }
+              }
+
+              const globalCandidates = Object.values(kb.cells).filter(
+                (c) => c.wumpusStatus !== 'no'
+              );
+              if (globalCandidates.length === 1 && globalCandidates[0].wumpusStatus !== 'confirmed') {
+                const wCell = globalCandidates[0];
+                wCell.wumpusStatus = 'confirmed';
+                wCell.wumpusReason =
+                  'Stench at ' + stenchCells.map((s) => coordLabel(s.x, s.y)).join(' & ');
+                changed = true;
+                addNote(coordLabel(wCell.x, wCell.y) + ' is W! (intersection of Stenches)');
+              }
+            }
+
+            // Confirmed Wumpus clears every other cell
+            const confirmedWumpus = Object.values(kb.cells).find(
+              (c) => c.wumpusStatus === 'confirmed'
+            );
+            if (confirmedWumpus) {
+              for (const cell of Object.values(kb.cells)) {
+                if (
+                  (cell.x !== confirmedWumpus.x || cell.y !== confirmedWumpus.y) &&
+                  cell.wumpusStatus !== 'no'
+                ) {
+                  cell.wumpusStatus = 'no';
+                  cell.wumpusReason =
+                    'Wumpus confirmed at ' + coordLabel(confirmedWumpus.x, confirmedWumpus.y);
+                  changed = true;
+                }
+              }
+            }
+
+            // Rule C: Individual Stench neighbors (W? / W!)
+            for (const vc of stenchCells) {
+              const neighbors = getNeighbors(vc.x, vc.y).map((nb) => kb.cells[coordKey(nb.x, nb.y)]);
+              const candidates = neighbors.filter((c) => c.wumpusStatus !== 'no');
+              const hasConfirmed = candidates.some((c) => c.wumpusStatus === 'confirmed');
+              if (!hasConfirmed) {
+                if (candidates.length === 1 && candidates[0].wumpusStatus !== 'confirmed') {
+                  candidates[0].wumpusStatus = 'confirmed';
+                  candidates[0].wumpusReason = 'only candidate for Stench at ' + coordLabel(vc.x, vc.y);
+                  changed = true;
+                  addNote(
+                    coordLabel(candidates[0].x, candidates[0].y) +
+                      ' is W! (Stench at ' +
+                      coordLabel(vc.x, vc.y) +
+                      ')'
+                  );
+                } else if (candidates.length > 1) {
+                  const marked = [];
+                  for (const cand of candidates) {
+                    if (cand.wumpusStatus === 'unknown') {
+                      cand.wumpusStatus = 'possible';
+                      cand.wumpusReason = 'Stench at ' + coordLabel(vc.x, vc.y);
+                      changed = true;
+                      marked.push(coordLabel(cand.x, cand.y));
+                    }
+                  }
+                  if (marked.length > 0) {
+                    addNote(marked.join(',') + ' marked W? (Stench at ' + coordLabel(vc.x, vc.y) + ')');
+                  }
+                }
+              }
+            }
+
+            // Rule D: Breeze neighbors (P? / P!)
+            const breezeCells = visitedCells.filter((vc) => vc.percept.breeze);
+            for (const vc of breezeCells) {
+              const neighbors = getNeighbors(vc.x, vc.y).map((nb) => kb.cells[coordKey(nb.x, nb.y)]);
+              const candidates = neighbors.filter((c) => c.pitStatus !== 'no');
+              const hasConfirmed = candidates.some((c) => c.pitStatus === 'confirmed');
+
+              if (!hasConfirmed && candidates.length === 1) {
+                const pitCell = candidates[0];
+                if (pitCell.pitStatus !== 'confirmed') {
+                  pitCell.pitStatus = 'confirmed';
+                  pitCell.pitReason = 'only candidate for Breeze at ' + coordLabel(vc.x, vc.y);
+                  changed = true;
+                  addNote(
+                    coordLabel(pitCell.x, pitCell.y) +
+                      ' is P! (Breeze at ' +
+                      coordLabel(vc.x, vc.y) +
+                      ')'
+                  );
+                }
+              } else {
+                const marked = [];
+                for (const cand of candidates) {
+                  if (cand.pitStatus === 'unknown') {
+                    cand.pitStatus = 'possible';
+                    cand.pitReason = 'Breeze at ' + coordLabel(vc.x, vc.y);
+                    changed = true;
+                    marked.push(coordLabel(cand.x, cand.y));
+                  }
+                }
+                if (marked.length > 0) {
+                  addNote(marked.join(',') + ' marked P? (Breeze at ' + coordLabel(vc.x, vc.y) + ')');
+                }
+              }
+            }
+
+            // Rule E: Newly proven OK cells
+            const newlyOkBySrc = {};
+            const newlyOkOther = [];
+            for (const cell of Object.values(kb.cells)) {
+              if (!cell.visited && isOK(cell) && !cell.okLogged) {
+                cell.okLogged = true;
+                changed = true;
+                const sameSource =
+                  cell.pitReason.startsWith('no Breeze at ') &&
+                  cell.wumpusReason.startsWith('no Stench at ') &&
+                  cell.pitReason.slice(13) === cell.wumpusReason.slice(13);
+
+                if (sameSource) {
+                  const src = cell.pitReason.slice(13);
+                  if (!newlyOkBySrc[src]) newlyOkBySrc[src] = [];
+                  newlyOkBySrc[src].push(coordLabel(cell.x, cell.y));
+                } else {
+                  newlyOkOther.push(coordLabel(cell.x, cell.y));
+                }
+              }
+            }
+            for (const src of Object.keys(newlyOkBySrc)) {
+              addNote(
+                newlyOkBySrc[src].join(',') + ' OK — no Breeze/Stench at ' + src
+              );
+            }
+            if (newlyOkOther.length > 0) {
+              addNote(newlyOkOther.join(',') + ' proven OK by elimination');
+            }
+          }
+
+          return notes;
+        }
+
+        // ASK: BFS strictly across V and OK cells
+        function findSafePath(kb, startX, startY, facingIndex, isGoalFn) {
+          const queue = [{ x: startX, y: startY, path: [{ x: startX, y: startY }] }];
+          const seen = new Set([coordKey(startX, startY)]);
+          const dirOrder = [
+            facingIndex,
+            (facingIndex + 1) % 4,
+            (facingIndex + 3) % 4,
+            (facingIndex + 2) % 4
+          ];
+
+          while (queue.length > 0) {
+            const node = queue.shift();
+            const cell = kb.cells[coordKey(node.x, node.y)];
+            if ((node.x !== startX || node.y !== startY) && isGoalFn(cell)) {
+              return node.path;
+            }
+            for (const dIdx of dirOrder) {
+              const d = DIRS[dIdx];
+              const nx = node.x + d.dx;
+              const ny = node.y + d.dy;
+              if (nx < 1 || nx > GRID_SIZE || ny < 1 || ny > GRID_SIZE) continue;
+              const key = coordKey(nx, ny);
+              if (seen.has(key)) continue;
+              if (!isSafeToEnter(kb.cells[key])) continue;
+              seen.add(key);
+              queue.push({ x: nx, y: ny, path: node.path.concat([{ x: nx, y: ny }]) });
+            }
+          }
+          return null;
+        }
+
+        function directionFromDelta(dx, dy) {
+          for (let i = 0; i < DIRS.length; i++) {
+            if (DIRS[i].dx === dx && DIRS[i].dy === dy) return i;
+          }
+          return 0;
+        }
+
+        function initSimulation(worldTemplate) {
+          const world = cloneWorld(worldTemplate);
+          const kb = createEmptyKB();
+          const startPercept = computePercept(world, 1, 1, false, false);
+          const notes = tellPercept(kb, 1, 1, startPercept);
+
+          const startReason =
+            notes.length > 0
+              ? 'Start [1,1] · ' + notes.join('; ')
+              : 'Start [1,1] — no hazards deduced yet';
+
+          state = {
+            world,
+            kb,
+            agent: { x: 1, y: 1, facing: 0 },
+            currentPercept: startPercept,
+            score: 0,
+            steps: 0,
+            hasGold: false,
+            status: 'exploring', // 'exploring' | 'returning' | 'won' | 'stopped' | 'dead'
+            isFinished: false,
+            logs: [{ step: 0, text: startReason, outcome: 'normal' }]
+          };
+
+          renderAll();
+        }
+
+        function stepSimulation() {
+          if (!state || state.isFinished) return;
+
+          const { world, kb, agent } = state;
+          const currPercept = state.currentPercept;
+
+          // Grab Gold
+          if (currPercept.glitter && !state.hasGold) {
+            state.steps += 1;
+            state.score -= 1;
+            state.hasGold = true;
+            world.gold.grabbed = true;
+            state.status = 'returning';
+            state.currentPercept = computePercept(world, agent.x, agent.y, false, false);
+
+            state.logs.unshift({
+              step: state.steps,
+              text: 'Grabbed Gold at ' + coordLabel(agent.x, agent.y) + ' (Glitter perceived)',
+              outcome: 'normal'
+            });
+            renderAll();
+            return;
+          }
+
+          // Climb Out at [1,1] with Gold
+          if (state.hasGold && agent.x === 1 && agent.y === 1) {
+            state.steps += 1;
+            state.score += 1000 - 1;
+            state.status = 'won';
+            state.isFinished = true;
+
+            state.logs.unshift({
+              step: state.steps,
+              text: 'Climbed out at [1,1] with Gold (+1000)',
+              outcome: 'won'
+            });
+            renderAll();
+            return;
+          }
+
+          // Return home along safe path
+          if (state.hasGold) {
+            const pathHome = findSafePath(
+              kb,
+              agent.x,
+              agent.y,
+              agent.facing,
+              (c) => c.x === 1 && c.y === 1
+            );
+            if (!pathHome || pathHome.length < 2) {
+              state.status = 'stopped';
+              state.isFinished = true;
+              state.logs.unshift({
+                step: state.steps,
+                text: 'Stopped at ' + coordLabel(agent.x, agent.y) + ' — no safe path home',
+                outcome: 'stopped'
+              });
+              renderAll();
+              return;
+            }
+            const nextPos = pathHome[1];
+            agent.facing = directionFromDelta(nextPos.x - agent.x, nextPos.y - agent.y);
+            agent.x = nextPos.x;
+            agent.y = nextPos.y;
+            state.steps += 1;
+            state.score -= 1;
+            state.currentPercept = computePercept(world, agent.x, agent.y, false, false);
+
+            state.logs.unshift({
+              step: state.steps,
+              text:
+                'Returned to ' +
+                coordLabel(agent.x, agent.y) +
+                (agent.x === 1 && agent.y === 1 ? ' (ready to climb out)' : ' with Gold'),
+              outcome: 'normal'
+            });
+            renderAll();
+            return;
+          }
+
+          // Explore nearest unvisited OK square
+          const safePath = findSafePath(
+            kb,
+            agent.x,
+            agent.y,
+            agent.facing,
+            (c) => !c.visited && isOK(c)
+          );
+
+          if (!safePath || safePath.length < 2) {
+            state.status = 'stopped';
+            state.isFinished = true;
+            state.logs.unshift({
+              step: state.steps,
+              text: 'Stopped at ' + coordLabel(agent.x, agent.y) + ' — no provably safe move left',
+              outcome: 'stopped'
+            });
+            renderAll();
+            return;
+          }
+
+          const nextPos = safePath[1];
+          const target = safePath[safePath.length - 1];
+          const isBacktracking = kb.cells[coordKey(nextPos.x, nextPos.y)].visited;
+
+          agent.facing = directionFromDelta(nextPos.x - agent.x, nextPos.y - agent.y);
+          agent.x = nextPos.x;
+          agent.y = nextPos.y;
+          state.steps += 1;
+          state.score -= 1;
+
+          // Safety check
+          if (hasPitAt(world, agent.x, agent.y) || hasLiveWumpusAt(world, agent.x, agent.y)) {
+            state.score -= 1000;
+            state.status = 'dead';
+            state.isFinished = true;
+            const cause = hasPitAt(world, agent.x, agent.y) ? 'Pit' : 'Wumpus';
+            state.logs.unshift({
+              step: state.steps,
+              text: 'Entered ' + coordLabel(agent.x, agent.y) + ' — hit ' + cause + ' (-1000)',
+              outcome: 'dead'
+            });
+            renderAll();
+            return;
+          }
+
+          const newPercept = computePercept(world, agent.x, agent.y, false, false);
+          state.currentPercept = newPercept;
+          const notes = tellPercept(kb, agent.x, agent.y, newPercept);
+
+          let line = '';
+          if (newPercept.glitter) {
+            line = 'Moved to ' + coordLabel(agent.x, agent.y) + ' — Glitter spotted!';
+          } else if (isBacktracking) {
+            line =
+              'Backtracked to ' +
+              coordLabel(agent.x, agent.y) +
+              ' toward safe ' +
+              coordLabel(target.x, target.y);
+          } else if (notes.length > 0) {
+            line = 'Moved to ' + coordLabel(agent.x, agent.y) + ' · ' + notes.join('; ');
+          } else {
+            line = 'Moved to ' + coordLabel(agent.x, agent.y) + ' (proven OK)';
+          }
+
+          state.logs.unshift({
+            step: state.steps,
+            text: line,
+            outcome: 'normal'
+          });
+          renderAll();
+        }
+
+        function renderHeader() {
+          const scoreEl = document.getElementById('stat-score');
+          scoreEl.textContent = (state.score > 0 ? '+' : '') + state.score;
+          scoreEl.className = 'score-value';
+          if (state.status === 'won') scoreEl.classList.add('won');
+          else if (state.status === 'stopped') scoreEl.classList.add('stopped');
+          else if (state.status === 'dead') scoreEl.classList.add('dead');
+
+          document.getElementById('btn-step').disabled = state.isFinished;
+        }
+
+        function renderStatusLine() {
+          const p = state.currentPercept;
+          document.getElementById('status-pos').textContent =
+            coordLabel(state.agent.x, state.agent.y) + ' ' + DIRS[state.agent.facing].arrow;
+
+          const active = [];
+          if (p.stench) active.push('<span class="p-on-stench">Stench</span>');
+          if (p.breeze) active.push('<span class="p-on-breeze">Breeze</span>');
+          if (p.glitter) active.push('<span class="p-on-glitter">Glitter</span>');
+          if (p.bump) active.push('<span class="p-on-alert">Bump</span>');
+          if (p.scream) active.push('<span class="p-on-alert">Scream</span>');
+
+          document.getElementById('percept-inline').innerHTML =
+            active.length > 0 ? active.join(', ') : 'Clear percepts';
+
+          const flagEl = document.getElementById('status-flag');
+          flagEl.className = 'status-flag';
+          if (state.status === 'won') {
+            flagEl.textContent = '· Won';
+            flagEl.classList.add('won');
+          } else if (state.status === 'stopped') {
+            flagEl.textContent = '· Stopped (no safe move)';
+            flagEl.classList.add('stopped');
+          } else if (state.status === 'dead') {
+            flagEl.textContent = '· Dead';
+            flagEl.classList.add('dead');
+          } else {
+            flagEl.textContent = '';
+          }
+        }
+
+        function buildCellTooltip(cell) {
+          const parts = [coordLabel(cell.x, cell.y)];
+          if (cell.visited) parts.push('Visited');
+          if (isOK(cell)) parts.push('OK');
+          if (cell.pitStatus === 'confirmed') parts.push('P! (' + cell.pitReason + ')');
+          else if (cell.pitStatus === 'possible') parts.push('P? (' + cell.pitReason + ')');
+          else if (cell.pitStatus === 'no' && cell.pitReason) parts.push('No Pit: ' + cell.pitReason);
+
+          if (cell.wumpusStatus === 'confirmed') parts.push('W! (' + cell.wumpusReason + ')');
+          else if (cell.wumpusStatus === 'possible') parts.push('W? (' + cell.wumpusReason + ')');
+          else if (cell.wumpusStatus === 'no' && cell.wumpusReason)
+            parts.push('No Wumpus: ' + cell.wumpusReason);
+
+          return parts.join(' · ');
+        }
+
+        function renderGrid() {
+          const gridEl = document.getElementById('kb-grid');
+          const html = [];
+
+          for (let y = GRID_SIZE; y >= 1; y--) {
+            for (let x = 1; x <= GRID_SIZE; x++) {
+              const cell = state.kb.cells[coordKey(x, y)];
+              const isAgent = state.agent.x === x && state.agent.y === y;
+              const cellOK = isOK(cell);
+
+              let stateClass = '';
+              if (cell.pitStatus === 'confirmed' || cell.wumpusStatus === 'confirmed') {
+                stateClass = 'state-confirmed';
+              } else if (cell.visited) {
+                stateClass = 'state-visited';
+              } else if (cellOK) {
+                stateClass = 'state-ok';
+              } else if (cell.pitStatus === 'possible') {
+                stateClass = 'state-possible-pit';
+              } else if (cell.wumpusStatus === 'possible') {
+                stateClass = 'state-possible-wumpus';
+              }
+
+              let miniPercepts = '';
+              if (cell.visited && cell.percept) {
+                const marks = [];
+                if (cell.percept.stench) marks.push('<span class="mp-s" title="Stench">S</span>');
+                if (cell.percept.breeze) marks.push('<span class="mp-b" title="Breeze">B</span>');
+                if (cell.percept.glitter) marks.push('<span class="mp-g" title="Glitter">G</span>');
+                miniPercepts = marks.join('');
+              }
+
+              const tags = [];
+              if (isAgent) {
+                tags.push(
+                  '<span class="agent-badge" title="Agent facing ' +
+                    DIRS[state.agent.facing].name +
+                    '">' +
+                    ICONS.agent +
+                    DIRS[state.agent.facing].arrow +
+                    '</span>'
+                );
+              }
+              if (cell.visited) {
+                tags.push('<span class="kb-tag tag-v">V</span>');
+              }
+              if (cellOK && !cell.visited) {
+                tags.push('<span class="kb-tag tag-ok">' + ICONS.ok + 'OK</span>');
+              } else if (cellOK && cell.visited && !isAgent) {
+                tags.push('<span class="kb-tag tag-ok">OK</span>');
+              }
+
+              if (cell.pitStatus === 'confirmed') {
+                tags.push('<span class="kb-tag tag-p-sure">' + ICONS.pit + 'P!</span>');
+              } else if (cell.pitStatus === 'possible') {
+                tags.push('<span class="kb-tag tag-p-maybe">' + ICONS.pit + 'P?</span>');
+              }
+
+              if (cell.wumpusStatus === 'confirmed') {
+                tags.push('<span class="kb-tag tag-w-sure">' + ICONS.wumpus + 'W!</span>');
+              } else if (cell.wumpusStatus === 'possible') {
+                tags.push('<span class="kb-tag tag-w-maybe">' + ICONS.wumpus + 'W?</span>');
+              }
+
+              if (tags.length === 0) {
+                tags.push('<span class="kb-tag tag-unknown">?</span>');
+              }
+
+              let truthHtml = '<div class="cell-bottom"></div>';
+              if (revealTrueWorld) {
+                const trueParts = [];
+                if (hasLiveWumpusAt(state.world, x, y)) trueParts.push('<span class="t-wumpus">WUMPUS</span>');
+                if (hasPitAt(state.world, x, y)) trueParts.push('<span class="t-pit">PIT</span>');
+                if (hasGoldAt(state.world, x, y)) trueParts.push('<span class="t-gold">GOLD</span>');
+                if (trueParts.length === 0) {
+                  trueParts.push('<span>—</span>');
+                }
+                truthHtml = '<div class="cell-bottom revealed">' + trueParts.join(' ') + '</div>';
+              }
+
+              html.push(
+                '<div class="kb-cell ' +
+                  stateClass +
+                  (isAgent ? ' is-agent' : '') +
+                  '" role="gridcell" title="' +
+                  buildCellTooltip(cell).replace(/"/g, '&quot;') +
+                  '">' +
+                  '<div class="cell-top">' +
+                  '<span class="cell-coord">' +
+                  coordLabel(x, y) +
+                  '</span>' +
+                  '<span class="cell-percepts-mini">' +
+                  miniPercepts +
+                  '</span>' +
+                  '</div>' +
+                  '<div class="cell-center">' +
+                  tags.join('') +
+                  '</div>' +
+                  truthHtml +
+                  '</div>'
+              );
+            }
+          }
+
+          gridEl.innerHTML = html.join('');
+        }
+
+        function renderLogs() {
+          document.getElementById('log-count').textContent =
+            state.steps + (state.steps === 1 ? ' step' : ' steps');
+
+          const feed = document.getElementById('log-feed');
+          feed.innerHTML = state.logs
+            .map((entry, idx) => {
+              const cls =
+                'log-row' +
+                (idx === 0 ? ' latest' : '') +
+                (entry.outcome === 'won'
+                  ? ' outcome-won'
+                  : entry.outcome === 'stopped'
+                  ? ' outcome-stopped'
+                  : entry.outcome === 'dead'
+                  ? ' outcome-dead'
+                  : '');
+              return (
+                '<div class="' +
+                cls +
+                '">' +
+                '<span class="log-step-num">S' +
+                entry.step +
+                '</span>' +
+                '<span class="log-text">' +
+                entry.text +
+                '</span>' +
+                '</div>'
+              );
+            })
+            .join('');
+        }
+
+        function renderAll() {
+          renderHeader();
+          renderStatusLine();
+          renderGrid();
+          renderLogs();
+        }
+
+        function loadClassic() {
+          lastWorldSeed = createTextbookWorld();
+          document.getElementById('btn-classic').classList.add('btn-active');
+          document.getElementById('btn-random').classList.remove('btn-active');
+          initSimulation(lastWorldSeed);
+        }
+
+        function loadRandom() {
+          lastWorldSeed = createRandomWorld();
+          document.getElementById('btn-random').classList.add('btn-active');
+          document.getElementById('btn-classic').classList.remove('btn-active');
+          initSimulation(lastWorldSeed);
+        }
+
+        function resetWorld() {
+          if (lastWorldSeed) {
+            initSimulation(lastWorldSeed);
+          } else {
+            loadClassic();
+          }
+        }
+
+        document.getElementById('btn-classic').addEventListener('click', loadClassic);
+        document.getElementById('btn-random').addEventListener('click', loadRandom);
+        document.getElementById('btn-step').addEventListener('click', stepSimulation);
+        document.getElementById('btn-reset').addEventListener('click', resetWorld);
+
+        document.getElementById('btn-reveal').addEventListener('click', function () {
+          revealTrueWorld = !revealTrueWorld;
+          this.setAttribute('aria-pressed', String(revealTrueWorld));
+          this.classList.toggle('btn-active', revealTrueWorld);
+          this.textContent = revealTrueWorld ? 'Hide True World' : 'Show True World';
+          renderGrid();
+        });
+
+        loadClassic();
+      })();
+    </script>
+  </body>
+</html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wumpus World Logical Agent</title>
+    <meta
+      name="description"
+      content="Interactive 4x4 Wumpus World logical agent simulator with TELL/ASK knowledge grid, cautious inference, scoring, and explanation log."
+    />
+    <meta property="og:title" content="Wumpus World Logical Agent" />
+    <meta
+      property="og:description"
+      content="Interactive 4x4 Wumpus World logical agent simulator with TELL/ASK knowledge grid, cautious inference, scoring, and explanation log."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
         --bg-canvas: #f6f8fb;
         --bg-surface: #ffffff;
         --bg-subtle: #eff3f8;
