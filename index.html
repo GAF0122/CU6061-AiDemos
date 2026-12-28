@@ -1,3 +1,1782 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UNSC Fleet Boids</title>
+    <meta name="description" content="Halo-themed Boids flocking simulation with UNSC starfighters, local steering controls, a Covenant predator, and asteroid obstacles." />
+    <meta property="og:title" content="UNSC Fleet Boids" />
+    <meta property="og:description" content="Halo-themed Boids flocking simulation with UNSC starfighters, local steering controls, a Covenant predator, and asteroid obstacles." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg-void: #030711;
+        --bg-panel: #080f1d;
+        --bg-surface: #0d172a;
+        --bg-surface-hover: #13213a;
+        --border-subtle: rgba(94, 214, 230, 0.14);
+        --border-strong: rgba(94, 214, 230, 0.34);
+        --text-primary: #e8f5f9;
+        --text-secondary: #9bb6c9;
+        --text-muted: #6c879c;
+        --accent-cyan: #38f2e6;
+        --accent-mint: #4ade9c;
+        --accent-predator: #d946ef;
+        --accent-danger: #f43f5e;
+        --accent-rock: #94a3b8;
+        --font-sans: "Segoe UI", "Aptos", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+        --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      }
+
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-void);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .app-shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 292px;
+        width: 100%;
+        height: 100%;
+        background: var(--bg-void);
+      }
+
+      .stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 42% 48%, #0a162b 0%, #050b18 52%, #02050c 100%);
+        box-shadow: inset 0 0 0 1px rgba(94, 214, 230, 0.16), inset 0 0 38px rgba(3, 7, 17, 0.65);
+      }
+
+      canvas#space {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: default;
+      }
+
+      canvas#space.mode-asteroid {
+        cursor: crosshair;
+      }
+
+      canvas#space.hover-remove {
+        cursor: pointer;
+      }
+
+      .stage-hint {
+        position: absolute;
+        left: 20px;
+        bottom: 18px;
+        pointer-events: none;
+        font-size: 12px;
+        letter-spacing: 0.02em;
+        color: rgba(186, 224, 236, 0.78);
+        background: rgba(5, 11, 24, 0.72);
+        border: 1px solid rgba(94, 214, 230, 0.16);
+        padding: 6px 11px;
+        border-radius: 6px;
+        opacity: 0;
+        transform: translateY(4px);
+        transition: opacity 180ms ease, transform 180ms ease;
+      }
+
+      .stage-hint.visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .control-panel {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: var(--bg-panel);
+        border-left: 1px solid var(--border-subtle);
+        padding: 22px 20px 18px;
+        overflow-y: auto;
+        gap: 20px;
+      }
+
+      .panel-header {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .panel-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 0.015em;
+        color: var(--text-primary);
+        line-height: 1.25;
+      }
+
+      .panel-meta {
+        margin: 0;
+        font-size: 12px;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .divider {
+        height: 1px;
+        background: var(--border-subtle);
+        border: 0;
+        margin: 0;
+        flex-shrink: 0;
+      }
+
+      .section-group {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .section-label {
+        margin: 0;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+      }
+
+      .slider-field {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .slider-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .slider-label {
+        font-size: 13px;
+        color: var(--text-secondary);
+        font-weight: 500;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .slider-value {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        color: var(--accent-cyan);
+        min-width: 44px;
+        text-align: right;
+      }
+
+      .slider-unit {
+        color: var(--text-muted);
+        font-size: 11px;
+        margin-left: 2px;
+      }
+
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        outline: none;
+        cursor: pointer;
+        background: rgba(148, 163, 184, 0.22);
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: var(--text-primary);
+        border: 2px solid var(--accent-cyan);
+        box-shadow: 0 0 10px rgba(56, 242, 230, 0.4);
+        transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+      }
+
+      input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.15);
+        background: #ffffff;
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: var(--text-primary);
+        border: 2px solid var(--accent-cyan);
+        box-shadow: 0 0 10px rgba(56, 242, 230, 0.4);
+        transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+      }
+
+      input[type="range"]:focus-visible {
+        outline: 2px solid rgba(56, 242, 230, 0.65);
+        outline-offset: 5px;
+        border-radius: 4px;
+      }
+
+      .toggle-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .toggle-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-height: 42px;
+        padding: 9px 12px;
+        border-radius: 7px;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-surface);
+        color: var(--text-secondary);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        text-align: left;
+        white-space: nowrap;
+        transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+      }
+
+      .toggle-btn:hover {
+        background: var(--bg-surface-hover);
+        color: var(--text-primary);
+        border-color: var(--border-strong);
+      }
+
+      .toggle-btn:focus-visible,
+      .action-btn:focus-visible,
+      .clear-link:focus-visible {
+        outline: 2px solid rgba(56, 242, 230, 0.75);
+        outline-offset: 2px;
+      }
+
+      .toggle-btn-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+      }
+
+      .toggle-icon {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        color: var(--text-muted);
+        transition: color 160ms ease;
+      }
+
+      .toggle-state {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+        letter-spacing: 0.03em;
+        flex-shrink: 0;
+      }
+
+      .toggle-btn.active-predator {
+        background: rgba(168, 36, 184, 0.14);
+        border-color: rgba(217, 70, 239, 0.56);
+        color: #f7e6fb;
+      }
+
+      .toggle-btn.active-predator .toggle-icon {
+        color: #f472b6;
+      }
+
+      .toggle-btn.active-predator .toggle-state {
+        color: #f0abfc;
+      }
+
+      .toggle-btn.active-asteroid {
+        background: rgba(56, 242, 230, 0.1);
+        border-color: rgba(56, 242, 230, 0.48);
+        color: #e6fbf9;
+      }
+
+      .toggle-btn.active-asteroid .toggle-icon {
+        color: var(--accent-cyan);
+      }
+
+      .toggle-btn.active-asteroid .toggle-state {
+        color: var(--accent-cyan);
+      }
+
+      .clear-link {
+        align-self: flex-start;
+        background: transparent;
+        border: 0;
+        padding: 2px 0;
+        font-family: var(--font-sans);
+        font-size: 12px;
+        color: var(--text-muted);
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        transition: color 150ms ease;
+      }
+
+      .clear-link:hover {
+        color: var(--text-primary);
+      }
+
+      .clear-link[hidden] {
+        display: none;
+      }
+
+      .panel-footer {
+        margin-top: auto;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+        padding-top: 8px;
+      }
+
+      .action-btn {
+        min-height: 40px;
+        padding: 8px 14px;
+        border-radius: 7px;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+      }
+
+      .action-btn:hover {
+        background: var(--bg-surface-hover);
+        border-color: var(--border-strong);
+      }
+
+      .action-btn.primary {
+        background: rgba(56, 242, 230, 0.14);
+        border-color: rgba(56, 242, 230, 0.45);
+        color: #dffefa;
+      }
+
+      .action-btn.primary:hover {
+        background: rgba(56, 242, 230, 0.22);
+        border-color: rgba(56, 242, 230, 0.72);
+      }
+
+      .action-btn.paused {
+        background: rgba(74, 222, 156, 0.14);
+        border-color: rgba(74, 222, 156, 0.48);
+        color: #e3fdf0;
+      }
+
+      @media (max-width: 780px) {
+        .app-shell {
+          grid-template-columns: 1fr;
+          grid-template-rows: minmax(56vh, 1fr) auto;
+          overflow-y: auto;
+        }
+
+        html, body {
+          overflow-y: auto;
+        }
+
+        .control-panel {
+          height: auto;
+          border-left: 0;
+          border-top: 1px solid var(--border-subtle);
+          padding: 18px 16px 22px;
+          gap: 16px;
+        }
+
+        .toggle-btn,
+        .action-btn {
+          min-height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="stage" aria-label="Space flocking canvas">
+        <canvas id="space"></canvas>
+        <div id="stageHint" class="stage-hint" aria-live="polite"></div>
+      </section>
+
+      <aside class="control-panel" aria-label="Flocking simulation controls">
+        <header class="panel-header">
+          <h1 class="panel-title">UNSC Fleet Boids</h1>
+          <p class="panel-meta">
+            <span id="fighterCount">60 fighters</span>
+            <span aria-hidden="true">·</span>
+            <span id="asteroidCount">0 asteroids</span>
+          </p>
+        </header>
+
+        <hr class="divider" />
+
+        <div class="section-group">
+          <p class="section-label">Steering rules</p>
+
+          <div class="slider-field">
+            <div class="slider-row">
+              <label class="slider-label" for="separation">Separation</label>
+              <span class="slider-value" id="separationVal">1.6</span>
+            </div>
+            <input id="separation" type="range" min="0" max="4" step="0.1" value="1.6" />
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-row">
+              <label class="slider-label" for="alignment">Alignment</label>
+              <span class="slider-value" id="alignmentVal">1.1</span>
+            </div>
+            <input id="alignment" type="range" min="0" max="4" step="0.1" value="1.1" />
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-row">
+              <label class="slider-label" for="cohesion">Cohesion</label>
+              <span class="slider-value" id="cohesionVal">1.0</span>
+            </div>
+            <input id="cohesion" type="range" min="0" max="4" step="0.1" value="1.0" />
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="section-group">
+          <p class="section-label">Flight envelope</p>
+
+          <div class="slider-field">
+            <div class="slider-row">
+              <label class="slider-label" for="perception">Perception radius</label>
+              <span class="slider-value" id="perceptionVal">80<span class="slider-unit">px</span></span>
+            </div>
+            <input id="perception" type="range" min="25" max="180" step="5" value="80" />
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-row">
+              <label class="slider-label" for="maxSpeed">Max speed</label>
+              <span class="slider-value" id="maxSpeedVal">3.6</span>
+            </div>
+            <input id="maxSpeed" type="range" min="1.5" max="7" step="0.1" value="3.6" />
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="section-group">
+          <p class="section-label">Tactical objects</p>
+
+          <div class="toggle-stack">
+            <button id="predatorToggle" class="toggle-btn" type="button" aria-pressed="false">
+              <span class="toggle-btn-left">
+                <svg class="toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 4c-4.5 1.8-8.2 5.4-9.5 10.2 3.2-1.9 6.3-2.5 9.5-2.5s6.3.6 9.5 2.5C20.2 9.4 16.5 5.8 12 4Z" />
+                  <path d="M12 11.7V19" />
+                  <circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none" />
+                </svg>
+                <span>Enemy Banshee</span>
+              </span>
+              <span class="toggle-state" id="predatorState">Off</span>
+            </button>
+
+            <button id="asteroidToggle" class="toggle-btn" type="button" aria-pressed="false">
+              <span class="toggle-btn-left">
+                <svg class="toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7.5 4.5 14.5 3.5l5 4.5 1.5 6.5-4 5.5-7 1-5.5-4-1.5-6.5 4.5-6Z" />
+                  <circle cx="10" cy="10" r="1.3" />
+                  <circle cx="15" cy="14" r="1.8" />
+                </svg>
+                <span>Place asteroids</span>
+              </span>
+              <span class="toggle-state" id="asteroidState">Off</span>
+            </button>
+          </div>
+
+          <button id="clearAsteroids" class="clear-link" type="button" hidden>Clear asteroids</button>
+        </div>
+
+        <div class="panel-footer">
+          <button id="pauseBtn" class="action-btn" type="button">Pause</button>
+          <button id="resetBtn" class="action-btn primary" type="button">Reset</button>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const DEFAULTS = Object.freeze({
+          fighterCount: 60,
+          separation: 1.6,
+          alignment: 1.1,
+          cohesion: 1.0,
+          perception: 80,
+          maxSpeed: 3.6,
+        });
+
+        const canvas = document.getElementById("space");
+        const ctx = canvas.getContext("2d");
+        const stageHint = document.getElementById("stageHint");
+        const fighterCountEl = document.getElementById("fighterCount");
+        const asteroidCountEl = document.getElementById("asteroidCount");
+
+        const sliders = {
+          separation: document.getElementById("separation"),
+          alignment: document.getElementById("alignment"),
+          cohesion: document.getElementById("cohesion"),
+          perception: document.getElementById("perception"),
+          maxSpeed: document.getElementById("maxSpeed"),
+        };
+
+        const valueEls = {
+          separation: document.getElementById("separationVal"),
+          alignment: document.getElementById("alignmentVal"),
+          cohesion: document.getElementById("cohesionVal"),
+          perception: document.getElementById("perceptionVal"),
+          maxSpeed: document.getElementById("maxSpeedVal"),
+        };
+
+        const predatorToggle = document.getElementById("predatorToggle");
+        const predatorState = document.getElementById("predatorState");
+        const asteroidToggle = document.getElementById("asteroidToggle");
+        const asteroidState = document.getElementById("asteroidState");
+        const clearAsteroidsBtn = document.getElementById("clearAsteroids");
+        const pauseBtn = document.getElementById("pauseBtn");
+        const resetBtn = document.getElementById("resetBtn");
+
+        const state = {
+          width: 1,
+          height: 1,
+          dpr: 1,
+          separation: DEFAULTS.separation,
+          alignment: DEFAULTS.alignment,
+          cohesion: DEFAULTS.cohesion,
+          perception: DEFAULTS.perception,
+          maxSpeed: DEFAULTS.maxSpeed,
+          predatorEnabled: false,
+          asteroidMode: false,
+          paused: false,
+          time: 0,
+          selectedBoid: -1,
+          perceptionPreviewAlpha: 0,
+          previewHoldTimer: 0,
+          pointer: { x: 0, y: 0, inside: false, hoverAsteroid: -1 },
+        };
+
+        let bgCanvas = document.createElement("canvas");
+        let bgCtx = bgCanvas.getContext("2d");
+        let twinkleStars = [];
+        let boids = [];
+        let asteroids = [];
+        let pulses = [];
+        let predator = null;
+        let lastFrameTime = performance.now();
+
+        function clamp(value, min, max) {
+          return value < min ? min : value > max ? max : value;
+        }
+
+        function limitVector(x, y, max) {
+          const magSq = x * x + y * y;
+          if (magSq > max * max && magSq > 0) {
+            const scale = max / Math.sqrt(magSq);
+            return { x: x * scale, y: y * scale };
+          }
+          return { x, y };
+        }
+
+        function updateSliderTrack(input) {
+          const min = parseFloat(input.min);
+          const max = parseFloat(input.max);
+          const val = parseFloat(input.value);
+          const pct = ((val - min) / (max - min)) * 100;
+          input.style.background = `linear-gradient(90deg, rgba(56, 242, 230, 0.72) 0%, rgba(74, 222, 156, 0.72) ${pct}%, rgba(148, 163, 184, 0.2) ${pct}%)`;
+        }
+
+        function syncReadouts() {
+          valueEls.separation.textContent = state.separation.toFixed(1);
+          valueEls.alignment.textContent = state.alignment.toFixed(1);
+          valueEls.cohesion.textContent = state.cohesion.toFixed(1);
+          valueEls.perception.innerHTML = `${Math.round(state.perception)}<span class="slider-unit">px</span>`;
+          valueEls.maxSpeed.textContent = state.maxSpeed.toFixed(1);
+          Object.values(sliders).forEach(updateSliderTrack);
+        }
+
+        function updateCounts() {
+          fighterCountEl.textContent = `${boids.length} fighters`;
+          asteroidCountEl.textContent = `${asteroids.length} ${asteroids.length === 1 ? "asteroid" : "asteroids"}`;
+          clearAsteroidsBtn.hidden = asteroids.length === 0;
+        }
+
+        function updateHint() {
+          if (state.asteroidMode) {
+            stageHint.textContent = state.pointer.hoverAsteroid >= 0
+              ? "Click to remove asteroid"
+              : "Click anywhere to place an asteroid";
+            stageHint.classList.add("visible");
+          } else if (state.selectedBoid >= 0) {
+            stageHint.textContent = "Showing perception radius · click empty space to hide";
+            stageHint.classList.add("visible");
+          } else {
+            stageHint.classList.remove("visible");
+          }
+        }
+
+        function buildBackdrop() {
+          const w = Math.max(1, Math.round(state.width));
+          const h = Math.max(1, Math.round(state.height));
+          bgCanvas.width = Math.round(w * state.dpr);
+          bgCanvas.height = Math.round(h * state.dpr);
+          bgCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+          const baseGrad = bgCtx.createRadialGradient(
+            w * 0.44, h * 0.46, 0,
+            w * 0.48, h * 0.5, Math.max(w, h) * 0.8
+          );
+          baseGrad.addColorStop(0, "#0b1830");
+          baseGrad.addColorStop(0.45, "#050c1b");
+          baseGrad.addColorStop(1, "#02050c");
+          bgCtx.fillStyle = baseGrad;
+          bgCtx.fillRect(0, 0, w, h);
+
+          // Soft distant nebula washes
+          const nebulae = [
+            { x: w * 0.2, y: h * 0.24, r: Math.max(w, h) * 0.36, color: "rgba(18, 86, 118, 0.10)" },
+            { x: w * 0.8, y: h * 0.72, r: Math.max(w, h) * 0.34, color: "rgba(16, 62, 88, 0.09)" },
+            { x: w * 0.62, y: h * 0.22, r: Math.max(w, h) * 0.24, color: "rgba(44, 34, 86, 0.07)" },
+          ];
+          for (const n of nebulae) {
+            const g = bgCtx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r);
+            g.addColorStop(0, n.color);
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            bgCtx.fillStyle = g;
+            bgCtx.fillRect(0, 0, w, h);
+          }
+
+          // Subtle tactical range rings
+          const cx = w * 0.5;
+          const cy = h * 0.5;
+          const ringBase = Math.min(w, h) * 0.28;
+          bgCtx.save();
+          bgCtx.strokeStyle = "rgba(80, 190, 210, 0.04)";
+          bgCtx.lineWidth = 1;
+          for (let i = 1; i <= 2; i++) {
+            bgCtx.beginPath();
+            bgCtx.arc(cx, cy, ringBase * i, 0, Math.PI * 2);
+            bgCtx.stroke();
+          }
+          bgCtx.beginPath();
+          bgCtx.moveTo(cx - ringBase * 2.2, cy);
+          bgCtx.lineTo(cx + ringBase * 2.2, cy);
+          bgCtx.moveTo(cx, cy - ringBase * 2.2);
+          bgCtx.lineTo(cx, cy + ringBase * 2.2);
+          bgCtx.stroke();
+          bgCtx.restore();
+
+          // Static deep-space starfield
+          const starCount = clamp(Math.round((w * h) / 4800), 110, 360);
+          twinkleStars = [];
+          for (let i = 0; i < starCount; i++) {
+            const x = Math.random() * w;
+            const y = Math.random() * h;
+            const roll = Math.random();
+            const radius = roll > 0.94 ? 1.65 : roll > 0.72 ? 1.1 : 0.75;
+            const alpha = roll > 0.94 ? 0.85 : roll > 0.7 ? 0.45 : 0.22 + Math.random() * 0.2;
+            const tint = roll > 0.9 ? "#d9fbff" : roll > 0.8 ? "#ffe9cf" : "#b9d7ee";
+
+            bgCtx.fillStyle = tint;
+            bgCtx.globalAlpha = alpha;
+            bgCtx.beginPath();
+            bgCtx.arc(x, y, radius, 0, Math.PI * 2);
+            bgCtx.fill();
+
+            if (i % 7 === 0) {
+              twinkleStars.push({
+                x,
+                y,
+                radius: radius + 0.3,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.9 + Math.random() * 1.4,
+                tint,
+              });
+            }
+          }
+          bgCtx.globalAlpha = 1;
+        }
+
+        function resize() {
+          const rect = canvas.parentElement.getBoundingClientRect();
+          const prevW = state.width;
+          const prevH = state.height;
+          state.width = Math.max(1, rect.width);
+          state.height = Math.max(1, rect.height);
+          state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+          canvas.width = Math.round(state.width * state.dpr);
+          canvas.height = Math.round(state.height * state.dpr);
+          ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+          if (prevW > 1 && prevH > 1) {
+            const sx = state.width / prevW;
+            const sy = state.height / prevH;
+            for (const b of boids) {
+              b.x *= sx;
+              b.y *= sy;
+              b.trail = [];
+            }
+            for (const a of asteroids) {
+              a.x *= sx;
+              a.y *= sy;
+            }
+            if (predator) {
+              predator.x *= sx;
+              predator.y *= sy;
+              predator.leftTrail = [];
+              predator.rightTrail = [];
+            }
+          }
+
+          buildBackdrop();
+        }
+
+        function createBoid() {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = state.maxSpeed * (0.62 + Math.random() * 0.34);
+          const margin = 36;
+          return {
+            x: margin + Math.random() * Math.max(1, state.width - margin * 2),
+            y: margin + Math.random() * Math.max(1, state.height - margin * 2),
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            ax: 0,
+            ay: 0,
+            heading: angle,
+            hueMix: Math.random(), // blends cyan & UNSC mint-green
+            fleeFactor: 0,
+            trail: [],
+          };
+        }
+
+        function spawnBoids() {
+          boids = [];
+          for (let i = 0; i < DEFAULTS.fighterCount; i++) {
+            boids.push(createBoid());
+          }
+          state.selectedBoid = -1;
+          updateCounts();
+        }
+
+        function createPredator() {
+          const angle = Math.random() * Math.PI * 2;
+          return {
+            x: state.width * 0.16,
+            y: state.height * 0.24,
+            vx: Math.cos(angle) * 3.1,
+            vy: Math.sin(angle) * 3.1,
+            heading: angle,
+            targetIdx: -1,
+            pulseTimer: 0,
+            leftTrail: [],
+            rightTrail: [],
+          };
+        }
+
+        function createAsteroid(x, y) {
+          const radius = 22 + Math.random() * 20;
+          const sides = 10 + Math.floor(Math.random() * 4);
+          const vertices = [];
+          for (let i = 0; i < sides; i++) {
+            const angle = (i / sides) * Math.PI * 2;
+            const jitter = 0.78 + Math.random() * 0.32;
+            vertices.push({
+              angle,
+              dist: radius * jitter,
+            });
+          }
+          const craterCount = 2 + Math.floor(Math.random() * 3);
+          const craters = [];
+          for (let i = 0; i < craterCount; i++) {
+            const cAngle = Math.random() * Math.PI * 2;
+            const cDist = radius * (0.18 + Math.random() * 0.34);
+            craters.push({
+              x: Math.cos(cAngle) * cDist,
+              y: Math.sin(cAngle) * cDist,
+              r: radius * (0.12 + Math.random() * 0.14),
+            });
+          }
+          return {
+            x,
+            y,
+            radius,
+            vertices,
+            craters,
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 0.22,
+            shade: 74 + Math.floor(Math.random() * 18),
+          };
+        }
+
+        function findAsteroidAt(x, y, extraPadding = 0) {
+          for (let i = asteroids.length - 1; i >= 0; i--) {
+            const a = asteroids[i];
+            const dx = x - a.x;
+            const dy = y - a.y;
+            if (dx * dx + dy * dy <= (a.radius + extraPadding) * (a.radius + extraPadding)) {
+              return i;
+            }
+          }
+          return -1;
+        }
+
+        function addPulse(x, y, color, maxRadius) {
+          pulses.push({ x, y, r: 6, maxRadius, color, alpha: 0.65 });
+        }
+
+        function stepSimulation(dt) {
+          const stepScale = dt * 60;
+          const w = state.width;
+          const h = state.height;
+          const perception = state.perception;
+          const perceptionSq = perception * perception;
+          const sepRadius = Math.max(24, Math.min(perception * 0.55, 58));
+          const sepRadiusSq = sepRadius * sepRadius;
+          const maxSpeed = state.maxSpeed;
+          const minSpeed = maxSpeed * 0.44;
+          const maxForce = 0.11 + maxSpeed * 0.016;
+          const fleeRadius = 158;
+
+          // Update asteroids gentle spin
+          for (const a of asteroids) {
+            a.rot += a.rotSpeed * dt;
+          }
+
+          // Update predator AI
+          if (state.predatorEnabled && predator) {
+            const huntRadius = 260;
+            let bestIdx = -1;
+            let bestDistSq = huntRadius * huntRadius;
+            let closestDx = 0;
+            let closestDy = 0;
+
+            for (let i = 0; i < boids.length; i++) {
+              const b = boids[i];
+              const dx = b.x - predator.x;
+              const dy = b.y - predator.y;
+              const dSq = dx * dx + dy * dy;
+              if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                bestIdx = i;
+                closestDx = dx;
+                closestDy = dy;
+              }
+            }
+
+            predator.targetIdx = bestIdx;
+            const predMaxSpeed = Math.min(maxSpeed * 1.12, 6.2);
+            let steerX = 0;
+            let steerY = 0;
+
+            if (bestIdx >= 0) {
+              const dist = Math.sqrt(bestDistSq) || 1;
+              const desiredX = (closestDx / dist) * predMaxSpeed;
+              const desiredY = (closestDy / dist) * predMaxSpeed;
+              steerX += (desiredX - predator.vx) * 0.9;
+              steerY += (desiredY - predator.vy) * 0.9;
+
+              predator.pulseTimer -= dt;
+              if (dist < 130 && predator.pulseTimer <= 0) {
+                addPulse(predator.x, predator.y, "rgba(217, 70, 239, 0.55)", 48);
+                predator.pulseTimer = 1.25;
+              }
+            } else {
+              // Smooth sweeping patrol curve across the sector
+              const wanderAngle = predator.heading + Math.sin(state.time * 0.85) * 0.35;
+              const desiredX = Math.cos(wanderAngle) * (predMaxSpeed * 0.8);
+              const desiredY = Math.sin(wanderAngle) * (predMaxSpeed * 0.8);
+              steerX += (desiredX - predator.vx) * 0.5;
+              steerY += (desiredY - predator.vy) * 0.5;
+            }
+
+            // Predator steers smoothly away from screen boundaries
+            const pWallMargin = 82;
+            const pWallForce = 0.42 + maxSpeed * 0.04;
+            if (predator.x < pWallMargin) {
+              steerX += ((pWallMargin - predator.x) / pWallMargin) * pWallForce;
+            } else if (predator.x > w - pWallMargin) {
+              steerX -= ((predator.x - (w - pWallMargin)) / pWallMargin) * pWallForce;
+            }
+            if (predator.y < pWallMargin) {
+              steerY += ((pWallMargin - predator.y) / pWallMargin) * pWallForce;
+            } else if (predator.y > h - pWallMargin) {
+              steerY -= ((predator.y - (h - pWallMargin)) / pWallMargin) * pWallForce;
+            }
+
+            // Predator steers smoothly around asteroids
+            for (const a of asteroids) {
+              const dx = predator.x - a.x;
+              const dy = predator.y - a.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              const avoidDist = a.radius + 54;
+              if (dist < avoidDist) {
+                const strength = (avoidDist - dist) / avoidDist;
+                steerX += (dx / dist) * strength * 1.2;
+                steerY += (dy / dist) * strength * 1.2;
+              }
+            }
+
+            const limPredSteer = limitVector(steerX, steerY, 0.22 + maxSpeed * 0.02);
+            predator.vx += limPredSteer.x * stepScale;
+            predator.vy += limPredSteer.y * stepScale;
+
+            const pSpeed = Math.hypot(predator.vx, predator.vy) || 1;
+            const pTargetSpeed = clamp(pSpeed, predMaxSpeed * 0.58, predMaxSpeed);
+            predator.vx = (predator.vx / pSpeed) * pTargetSpeed;
+            predator.vy = (predator.vy / pSpeed) * pTargetSpeed;
+
+            predator.x += predator.vx * stepScale;
+            predator.y += predator.vy * stepScale;
+
+            // Hard bounce off screen walls
+            const pPad = 24;
+            if (predator.x < pPad) {
+              predator.x = pPad;
+              predator.vx = Math.abs(predator.vx);
+            } else if (predator.x > w - pPad) {
+              predator.x = w - pPad;
+              predator.vx = -Math.abs(predator.vx);
+            }
+            if (predator.y < pPad) {
+              predator.y = pPad;
+              predator.vy = Math.abs(predator.vy);
+            } else if (predator.y > h - pPad) {
+              predator.y = h - pPad;
+              predator.vy = -Math.abs(predator.vy);
+            }
+
+            predator.heading = Math.atan2(predator.vy, predator.vx);
+
+            // Prevent clipping through asteroids
+            for (const a of asteroids) {
+              const dx = predator.x - a.x;
+              const dy = predator.y - a.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              const minD = a.radius + 18;
+              if (dist < minD) {
+                predator.x = a.x + (dx / dist) * minD;
+                predator.y = a.y + (dy / dist) * minD;
+              }
+            }
+
+            const cos = Math.cos(predator.heading);
+            const sin = Math.sin(predator.heading);
+            const lx = predator.x - cos * 11 - sin * 9;
+            const ly = predator.y - sin * 11 + cos * 9;
+            const rx = predator.x - cos * 11 + sin * 9;
+            const ry = predator.y - sin * 11 - cos * 9;
+            predator.leftTrail.push({ x: lx, y: ly });
+            predator.rightTrail.push({ x: rx, y: ry });
+            if (predator.leftTrail.length > 22) predator.leftTrail.shift();
+            if (predator.rightTrail.length > 22) predator.rightTrail.shift();
+          }
+
+          // Compute flocking forces using current snapshot positions/velocities
+          for (let i = 0; i < boids.length; i++) {
+            const b = boids[i];
+            let sepX = 0, sepY = 0, sepCount = 0;
+            let aliX = 0, aliY = 0, aliCount = 0;
+            let cohX = 0, cohY = 0, cohCount = 0;
+
+            for (let j = 0; j < boids.length; j++) {
+              if (i === j) continue;
+              const o = boids[j];
+              const dx = o.x - b.x;
+              const dy = o.y - b.y;
+              const dSq = dx * dx + dy * dy;
+
+              if (dSq > 0 && dSq < perceptionSq) {
+                // Alignment
+                aliX += o.vx;
+                aliY += o.vy;
+                aliCount++;
+
+                // Cohesion
+                cohX += dx;
+                cohY += dy;
+                cohCount++;
+
+                // Separation
+                if (dSq < sepRadiusSq) {
+                  const d = Math.sqrt(dSq);
+                  const weight = (sepRadius - d) / sepRadius;
+                  sepX -= (dx / d) * (0.4 + weight * 1.4);
+                  sepY -= (dy / d) * (0.4 + weight * 1.4);
+                  sepCount++;
+                }
+              }
+            }
+
+            let ax = 0;
+            let ay = 0;
+
+            if (sepCount > 0 && state.separation > 0) {
+              const mag = Math.hypot(sepX, sepY);
+              if (mag > 0) {
+                const s = limitVector(
+                  (sepX / mag) * maxSpeed - b.vx,
+                  (sepY / mag) * maxSpeed - b.vy,
+                  maxForce
+                );
+                ax += s.x * state.separation;
+                ay += s.y * state.separation;
+              }
+            }
+
+            if (aliCount > 0 && state.alignment > 0) {
+              aliX /= aliCount;
+              aliY /= aliCount;
+              const mag = Math.hypot(aliX, aliY);
+              if (mag > 0) {
+                const s = limitVector(
+                  (aliX / mag) * maxSpeed - b.vx,
+                  (aliY / mag) * maxSpeed - b.vy,
+                  maxForce
+                );
+                ax += s.x * state.alignment;
+                ay += s.y * state.alignment;
+              }
+            }
+
+            if (cohCount > 0 && state.cohesion > 0) {
+              cohX /= cohCount;
+              cohY /= cohCount;
+              const mag = Math.hypot(cohX, cohY);
+              if (mag > 0) {
+                const s = limitVector(
+                  (cohX / mag) * maxSpeed - b.vx,
+                  (cohY / mag) * maxSpeed - b.vy,
+                  maxForce
+                );
+                ax += s.x * state.cohesion;
+                ay += s.y * state.cohesion;
+              }
+            }
+
+            // Predator evasion
+            let isFleeing = false;
+            if (state.predatorEnabled && predator) {
+              const dx = b.x - predator.x;
+              const dy = b.y - predator.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > 0 && dist < fleeRadius) {
+                isFleeing = true;
+                const urgency = (fleeRadius - dist) / fleeRadius;
+                const fleeDesiredX = (dx / dist) * maxSpeed * 1.32;
+                const fleeDesiredY = (dy / dist) * maxSpeed * 1.32;
+                const f = limitVector(
+                  fleeDesiredX - b.vx,
+                  fleeDesiredY - b.vy,
+                  maxForce * (2.6 + urgency * 2.1)
+                );
+                ax += f.x;
+                ay += f.y;
+                b.fleeFactor = Math.min(1, b.fleeFactor + dt * 5.2);
+              }
+            }
+            if (!isFleeing) {
+              b.fleeFactor = Math.max(0, b.fleeFactor - dt * 2.2);
+            }
+
+            // Smooth tangential asteroid avoidance
+            for (const a of asteroids) {
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              const avoidMargin = 38 + maxSpeed * 4.5;
+              const avoidDist = a.radius + avoidMargin;
+              if (dist < avoidDist) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                const closeness = (avoidDist - dist) / avoidMargin;
+
+                // Blend radial repulsion with subtle tangential steer based on flight direction
+                const cross = b.vx * ny - b.vy * nx;
+                const turnSign = cross >= 0 ? 1 : -1;
+                const tx = -ny * turnSign;
+                const ty = nx * turnSign;
+
+                const avoidMag = maxForce * (2.4 + closeness * 4.8);
+                ax += (nx * 0.72 + tx * 0.62) * avoidMag;
+                ay += (ny * 0.72 + ty * 0.62) * avoidMag;
+              }
+            }
+
+            // Smooth boundary steering so fighters turn back before hitting walls
+            const wallMargin = Math.min(72, Math.min(w, h) * 0.16);
+            const turnStrength = maxForce * 4.4;
+            if (b.x < wallMargin) {
+              ax += ((wallMargin - b.x) / wallMargin) * turnStrength;
+            } else if (b.x > w - wallMargin) {
+              ax -= ((b.x - (w - wallMargin)) / wallMargin) * turnStrength;
+            }
+            if (b.y < wallMargin) {
+              ay += ((wallMargin - b.y) / wallMargin) * turnStrength;
+            } else if (b.y > h - wallMargin) {
+              ay -= ((b.y - (h - wallMargin)) / wallMargin) * turnStrength;
+            }
+
+            b.ax = ax;
+            b.ay = ay;
+          }
+
+          // Integrate motion
+          const bPad = 12;
+          for (let i = 0; i < boids.length; i++) {
+            const b = boids[i];
+            b.vx += b.ax * stepScale;
+            b.vy += b.ay * stepScale;
+
+            const speedCap = b.fleeFactor > 0.15 ? maxSpeed * (1 + b.fleeFactor * 0.3) : maxSpeed;
+            const speed = Math.hypot(b.vx, b.vy);
+            if (speed > speedCap) {
+              const scale = speedCap / speed;
+              b.vx *= scale;
+              b.vy *= scale;
+            } else if (speed < minSpeed && speed > 0) {
+              const scale = minSpeed / speed;
+              b.vx *= scale;
+              b.vy *= scale;
+            }
+
+            b.x += b.vx * stepScale;
+            b.y += b.vy * stepScale;
+
+            // Hard bounce off screen walls so no fighter ever leaves or wraps
+            if (b.x < bPad) {
+              b.x = bPad;
+              b.vx = Math.abs(b.vx);
+            } else if (b.x > w - bPad) {
+              b.x = w - bPad;
+              b.vx = -Math.abs(b.vx);
+            }
+            if (b.y < bPad) {
+              b.y = bPad;
+              b.vy = Math.abs(b.vy);
+            } else if (b.y > h - bPad) {
+              b.y = h - bPad;
+              b.vy = -Math.abs(b.vy);
+            }
+
+            // Hard separation backup so fighters never clip inside asteroids
+            for (const a of asteroids) {
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              const minD = a.radius + 9;
+              if (dist < minD) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                b.x = a.x + nx * minD;
+                b.y = a.y + ny * minD;
+                const dot = b.vx * nx + b.vy * ny;
+                if (dot < 0) {
+                  b.vx -= 1.45 * dot * nx;
+                  b.vy -= 1.45 * dot * ny;
+                }
+              }
+            }
+
+            b.heading = Math.atan2(b.vy, b.vx);
+
+            b.trail.push({ x: b.x, y: b.y });
+            if (b.trail.length > 10) b.trail.shift();
+          }
+
+          // Update transient ripples
+          for (let i = pulses.length - 1; i >= 0; i--) {
+            const p = pulses[i];
+            p.r += (p.maxRadius - p.r) * Math.min(1, dt * 4.2) + dt * 24;
+            p.alpha -= dt * 0.95;
+            if (p.alpha <= 0 || p.r >= p.maxRadius) {
+              pulses.splice(i, 1);
+            }
+          }
+        }
+
+        function drawPerceptionOverlay() {
+          const targets = [];
+          if (state.selectedBoid >= 0 && state.selectedBoid < boids.length) {
+            targets.push(state.selectedBoid);
+          } else if (state.perceptionPreviewAlpha > 0.01) {
+            for (const idx of [0, 20, 40]) {
+              if (idx < boids.length) targets.push(idx);
+            }
+          }
+
+          if (targets.length === 0) return;
+
+          const baseAlpha = state.selectedBoid >= 0 ? 1 : state.perceptionPreviewAlpha;
+          const r = state.perception;
+          const rSq = r * r;
+
+          ctx.save();
+          for (const idx of targets) {
+            const b = boids[idx];
+
+            // Soft fill disk
+            ctx.fillStyle = `rgba(56, 242, 230, ${0.045 * baseAlpha})`;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Dashed perception ring
+            ctx.strokeStyle = `rgba(56, 242, 230, ${0.42 * baseAlpha})`;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 5]);
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Links to local neighbours strictly within radius
+            if (state.selectedBoid === idx || targets.length === 1) {
+              ctx.strokeStyle = `rgba(74, 222, 156, ${0.28 * baseAlpha})`;
+              ctx.lineWidth = 1;
+              for (let j = 0; j < boids.length; j++) {
+                if (j === idx) continue;
+                const o = boids[j];
+                const dx = o.x - b.x;
+                const dy = o.y - b.y;
+                if (dx * dx + dy * dy < rSq) {
+                  ctx.beginPath();
+                  ctx.moveTo(b.x, b.y);
+                  ctx.lineTo(o.x, o.y);
+                  ctx.stroke();
+                }
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        function drawAsteroids() {
+          for (let i = 0; i < asteroids.length; i++) {
+            const a = asteroids[i];
+            const hoveredRemove = state.asteroidMode && state.pointer.hoverAsteroid === i;
+
+            ctx.save();
+            ctx.translate(a.x, a.y);
+
+            if (hoveredRemove) {
+              ctx.strokeStyle = "rgba(244, 63, 94, 0.78)";
+              ctx.lineWidth = 1.4;
+              ctx.setLineDash([5, 4]);
+              ctx.beginPath();
+              ctx.arc(0, 0, a.radius + 7, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+
+            ctx.rotate(a.rot);
+
+            // Outer shadow for depth against stars
+            ctx.beginPath();
+            a.vertices.forEach((v, idx) => {
+              const vx = Math.cos(v.angle) * v.dist;
+              const vy = Math.sin(v.angle) * v.dist;
+              if (idx === 0) ctx.moveTo(vx, vy);
+              else ctx.lineTo(vx, vy);
+            });
+            ctx.closePath();
+
+            const grad = ctx.createLinearGradient(-a.radius * 0.7, -a.radius * 0.7, a.radius * 0.85, a.radius * 0.85);
+            const hi = a.shade + 22;
+            const mid = a.shade - 12;
+            const lo = a.shade - 42;
+            grad.addColorStop(0, `rgb(${hi}, ${hi + 6}, ${hi + 12})`);
+            grad.addColorStop(0.55, `rgb(${mid}, ${mid + 3}, ${mid + 8})`);
+            grad.addColorStop(1, `rgb(${lo}, ${lo + 2}, ${lo + 6})`);
+
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            ctx.strokeStyle = hoveredRemove
+              ? "rgba(251, 113, 133, 0.7)"
+              : "rgba(182, 200, 214, 0.24)";
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+
+            // Subtle surface craters
+            for (const c of a.craters) {
+              ctx.fillStyle = "rgba(16, 22, 32, 0.44)";
+              ctx.beginPath();
+              ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.strokeStyle = "rgba(165, 185, 205, 0.14)";
+              ctx.lineWidth = 0.8;
+              ctx.beginPath();
+              ctx.arc(c.x - c.r * 0.15, c.y - c.r * 0.15, c.r * 0.88, Math.PI * 0.9, Math.PI * 1.9);
+              ctx.stroke();
+            }
+
+            ctx.restore();
+          }
+        }
+
+        function drawPlacementGhost() {
+          if (!state.asteroidMode || !state.pointer.inside || state.pointer.hoverAsteroid >= 0) {
+            return;
+          }
+          ctx.save();
+          ctx.strokeStyle = "rgba(148, 197, 214, 0.55)";
+          ctx.fillStyle = "rgba(100, 116, 139, 0.14)";
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(state.pointer.x, state.pointer.y, 28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        function drawPulses() {
+          ctx.save();
+          for (const p of pulses) {
+            ctx.strokeStyle = p.color;
+            ctx.globalAlpha = Math.max(0, p.alpha);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function drawFighters() {
+          // Draw soft engine contrails first
+          ctx.save();
+          ctx.lineCap = "round";
+          for (const b of boids) {
+            const len = b.trail.length;
+            if (len < 2) continue;
+            const tail = b.trail[0];
+            const head = b.trail[len - 1];
+            const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+            grad.addColorStop(0, "rgba(56, 242, 230, 0)");
+            if (b.fleeFactor > 0.25) {
+              grad.addColorStop(1, "rgba(190, 255, 248, 0.55)");
+            } else if (b.hueMix > 0.55) {
+              grad.addColorStop(1, "rgba(74, 222, 156, 0.34)");
+            } else {
+              grad.addColorStop(1, "rgba(56, 242, 230, 0.36)");
+            }
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = b.fleeFactor > 0.25 ? 2 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(tail.x, tail.y);
+            for (let k = 1; k < len; k++) {
+              ctx.lineTo(b.trail[k].x, b.trail[k].y);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // Draw sleek UNSC fighter delta silhouettes
+          for (let i = 0; i < boids.length; i++) {
+            const b = boids[i];
+            const isSelected = i === state.selectedBoid;
+            const hullColor = b.fleeFactor > 0.25
+              ? "#dcfffc"
+              : b.hueMix > 0.58
+                ? "#4ade9c"
+                : "#38f2e6";
+            const glowColor = b.fleeFactor > 0.25
+              ? "rgba(125, 255, 245, 0.85)"
+              : b.hueMix > 0.58
+                ? "rgba(74, 222, 156, 0.65)"
+                : "rgba(56, 242, 230, 0.68)";
+
+            ctx.save();
+            ctx.translate(b.x, b.y);
+            ctx.rotate(b.heading);
+
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = isSelected ? 14 : 7;
+
+            ctx.beginPath();
+            ctx.moveTo(8.5, 0);
+            ctx.lineTo(-5.5, -4.6);
+            ctx.lineTo(-2.8, 0);
+            ctx.lineTo(-5.5, 4.6);
+            ctx.closePath();
+
+            ctx.fillStyle = hullColor;
+            ctx.fill();
+
+            // Crisp bright cockpit nose highlight
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "#f2fffe";
+            ctx.beginPath();
+            ctx.moveTo(6.5, 0);
+            ctx.lineTo(1.5, -1.2);
+            ctx.lineTo(1.5, 1.2);
+            ctx.closePath();
+            ctx.fill();
+
+            if (isSelected) {
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.arc(0, 0, 12, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            ctx.restore();
+          }
+        }
+
+        function drawPredatorTrail(points) {
+          if (points.length < 2) return;
+          const tail = points[0];
+          const head = points[points.length - 1];
+          const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+          grad.addColorStop(0, "rgba(217, 70, 239, 0)");
+          grad.addColorStop(0.55, "rgba(217, 70, 239, 0.36)");
+          grad.addColorStop(1, "rgba(244, 63, 94, 0.72)");
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 3;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(tail.x, tail.y);
+          for (let i = 1; i < points.length; i++) {
+            ctx.lineTo(points[i].x, points[i].y);
+          }
+          ctx.stroke();
+        }
+
+        function drawPredator() {
+          if (!state.predatorEnabled || !predator) return;
+
+          // Subtle threat zone aura
+          ctx.save();
+          const aura = ctx.createRadialGradient(predator.x, predator.y, 10, predator.x, predator.y, 64);
+          aura.addColorStop(0, "rgba(217, 70, 239, 0.19)");
+          aura.addColorStop(0.55, "rgba(244, 63, 94, 0.08)");
+          aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(predator.x, predator.y, 64, 0, Math.PI * 2);
+          ctx.fill();
+
+          drawPredatorTrail(predator.leftTrail);
+          drawPredatorTrail(predator.rightTrail);
+
+          ctx.translate(predator.x, predator.y);
+          ctx.rotate(predator.heading);
+
+          // Target lock arc when chasing a fighter
+          if (predator.targetIdx >= 0) {
+            ctx.strokeStyle = "rgba(244, 63, 94, 0.34)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(4, 0, 26, -0.58, 0.58);
+            ctx.stroke();
+          }
+
+          // Swept Covenant Banshee / Cruiser silhouette
+          ctx.shadowColor = "rgba(217, 70, 239, 0.9)";
+          ctx.shadowBlur = 18;
+
+          const hullGrad = ctx.createLinearGradient(-16, 0, 18, 0);
+          hullGrad.addColorStop(0, "#4c1d63");
+          hullGrad.addColorStop(0.45, "#a21caf");
+          hullGrad.addColorStop(1, "#f43f5e");
+
+          ctx.beginPath();
+          ctx.moveTo(19, 0);
+          ctx.quadraticCurveTo(6, -5, -4, -17);
+          ctx.lineTo(-14, -13);
+          ctx.quadraticCurveTo(-8, -5, -13, 0);
+          ctx.quadraticCurveTo(-8, 5, -14, 13);
+          ctx.lineTo(-4, 17);
+          ctx.quadraticCurveTo(6, 5, 19, 0);
+          ctx.closePath();
+
+          ctx.fillStyle = hullGrad;
+          ctx.fill();
+
+          ctx.strokeStyle = "#f5b8ff";
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+
+          // Glowing dorsal spine & twin crimson plasma pods
+          ctx.shadowColor = "rgba(244, 63, 94, 0.95)";
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = "#ffe4f3";
+          ctx.beginPath();
+          ctx.ellipse(2, 0, 7.5, 2.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ff4d7d";
+          ctx.beginPath();
+          ctx.arc(-11, -9, 2.5, 0, Math.PI * 2);
+          ctx.arc(-11, 9, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+
+        function render() {
+          ctx.drawImage(bgCanvas, 0, 0, state.width, state.height);
+
+          // Gentle twinkling foreground stars
+          for (const s of twinkleStars) {
+            const twinkle = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(state.time * s.speed + s.phase));
+            ctx.fillStyle = s.tint;
+            ctx.globalAlpha = twinkle;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          drawPerceptionOverlay();
+          drawPulses();
+          drawAsteroids();
+          drawFighters();
+          drawPredator();
+          drawPlacementGhost();
+        }
+
+        function tick(now) {
+          const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+          lastFrameTime = now;
+
+          if (!state.paused) {
+            state.time += dt;
+            stepSimulation(dt);
+          }
+
+          if (state.previewHoldTimer > 0) {
+            state.previewHoldTimer -= dt;
+            state.perceptionPreviewAlpha = Math.min(1, state.perceptionPreviewAlpha + dt * 7);
+          } else if (state.perceptionPreviewAlpha > 0) {
+            state.perceptionPreviewAlpha = Math.max(0, state.perceptionPreviewAlpha - dt * 1.4);
+          }
+
+          render();
+          requestAnimationFrame(tick);
+        }
+
+        // Control bindings
+        function bindSlider(key) {
+          sliders[key].addEventListener("input", () => {
+            state[key] = parseFloat(sliders[key].value);
+            syncReadouts();
+            if (key === "perception") {
+              state.previewHoldTimer = 0.85;
+            }
+          });
+        }
+        Object.keys(sliders).forEach(bindSlider);
+
+        function setPredator(enabled) {
+          state.predatorEnabled = enabled;
+          predatorToggle.classList.toggle("active-predator", enabled);
+          predatorToggle.setAttribute("aria-pressed", String(enabled));
+          predatorState.textContent = enabled ? "Active" : "Off";
+          if (enabled && !predator) {
+            predator = createPredator();
+            addPulse(predator.x, predator.y, "rgba(217, 70, 239, 0.72)", 74);
+          }
+        }
+
+        function setAsteroidMode(enabled) {
+          state.asteroidMode = enabled;
+          asteroidToggle.classList.toggle("active-asteroid", enabled);
+          asteroidToggle.setAttribute("aria-pressed", String(enabled));
+          asteroidState.textContent = enabled ? "Active" : "Off";
+          canvas.classList.toggle("mode-asteroid", enabled);
+          if (!enabled) {
+            state.pointer.hoverAsteroid = -1;
+            canvas.classList.remove("hover-remove");
+          }
+          updateHint();
+        }
+
+        function setPaused(paused) {
+          state.paused = paused;
+          pauseBtn.textContent = paused ? "Resume" : "Pause";
+          pauseBtn.classList.toggle("paused", paused);
+        }
+
+        function resetSimulation() {
+          for (const key of ["separation", "alignment", "cohesion", "perception", "maxSpeed"]) {
+            state[key] = DEFAULTS[key];
+            sliders[key].value = String(DEFAULTS[key]);
+          }
+          syncReadouts();
+          asteroids = [];
+          pulses = [];
+          predator = null;
+          setPredator(false);
+          setAsteroidMode(false);
+          setPaused(false);
+          state.perceptionPreviewAlpha = 0;
+          state.previewHoldTimer = 0;
+          spawnBoids();
+          updateHint();
+        }
+
+        predatorToggle.addEventListener("click", () => setPredator(!state.predatorEnabled));
+        asteroidToggle.addEventListener("click", () => setAsteroidMode(!state.asteroidMode));
+        clearAsteroidsBtn.addEventListener("click", () => {
+          asteroids = [];
+          state.pointer.hoverAsteroid = -1;
+          canvas.classList.remove("hover-remove");
+          updateCounts();
+          updateHint();
+        });
+        pauseBtn.addEventListener("click", () => setPaused(!state.paused));
+        resetBtn.addEventListener("click", resetSimulation);
+
+        // Canvas pointer interactions
+        function canvasPoint(evt) {
+          const rect = canvas.getBoundingClientRect();
+          return {
+            x: evt.clientX - rect.left,
+            y: evt.clientY - rect.top,
+          };
+        }
+
+        canvas.addEventListener("pointermove", (evt) => {
+          const p = canvasPoint(evt);
+          state.pointer.x = p.x;
+          state.pointer.y = p.y;
+          state.pointer.inside = true;
+          if (state.asteroidMode) {
+            const hit = findAsteroidAt(p.x, p.y, 4);
+            state.pointer.hoverAsteroid = hit;
+            canvas.classList.toggle("hover-remove", hit >= 0);
+            updateHint();
+          }
+        });
+
+        canvas.addEventListener("pointerleave", () => {
+          state.pointer.inside = false;
+          state.pointer.hoverAsteroid = -1;
+          canvas.classList.remove("hover-remove");
+        });
+
+        canvas.addEventListener("contextmenu", (evt) => {
+          const p = canvasPoint(evt);
+          const hit = findAsteroidAt(p.x, p.y, 6);
+          if (hit >= 0) {
+            evt.preventDefault();
+            asteroids.splice(hit, 1);
+            state.pointer.hoverAsteroid = -1;
+            canvas.classList.remove("hover-remove");
+            updateCounts();
+            updateHint();
+          }
+        });
+
+        canvas.addEventListener("pointerdown", (evt) => {
+          if (evt.button !== 0) return;
+          const p = canvasPoint(evt);
+
+          if (state.asteroidMode) {
+            const hit = findAsteroidAt(p.x, p.y, 4);
+            if (hit >= 0) {
+              asteroids.splice(hit, 1);
+              state.pointer.hoverAsteroid = -1;
+              canvas.classList.remove("hover-remove");
+            } else {
+              const rock = createAsteroid(p.x, p.y);
+              asteroids.push(rock);
+              addPulse(rock.x, rock.y, "rgba(148, 197, 214, 0.55)", rock.radius + 26);
+            }
+            updateCounts();
+            updateHint();
+            return;
+          }
+
+          // Outside asteroid mode: click near a fighter to inspect its perception radius
+          let bestIdx = -1;
+          let bestDistSq = 28 * 28;
+          for (let i = 0; i < boids.length; i++) {
+            const dx = p.x - boids[i].x;
+            const dy = p.y - boids[i].y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < bestDistSq) {
+              bestDistSq = dSq;
+              bestIdx = i;
+            }
+          }
+          state.selectedBoid = bestIdx === state.selectedBoid ? -1 : bestIdx;
+          updateHint();
+        });
+
+        // Keyboard shortcuts
+        window.addEventListener("keydown", (evt) => {
+          if (evt.target && (evt.target.tagName === "INPUT" || evt.target.tagName === "TEXTAREA")) {
+            return;
+          }
+          if (evt.code === "Space") {
+            evt.preventDefault();
+            setPaused(!state.paused);
+          } else if (evt.key === "r" || evt.key === "R") {
+            resetSimulation();
+          } else if (evt.key === "p" || evt.key === "P") {
+            setPredator(!state.predatorEnabled);
+          } else if (evt.key === "a" || evt.key === "A") {
+            setAsteroidMode(!state.asteroidMode);
+          }
+        });
+
+        const ro = new ResizeObserver(resize);
+        ro.observe(canvas.parentElement);
+
+        syncReadouts();
+        resize();
+        spawnBoids();
+        requestAnimationFrame(tick);
+      })();
+    </script>
+  </body>
+</html>
 <!DOCTYPE html>
 <html lang="en">
 <head>
